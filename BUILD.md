@@ -98,7 +98,7 @@ The [local PyInstaller hooks](pc/hooks/) select standard Windows x64 PortAudio a
 
 ## Optional USB microphone experiment
 
-The standard build omits the private USB helper. See [the Windows hardware test](docs/DRIVER.md) for the Rust build, optional `-UsbHelper` argument, local driver setup, limitations and rollback. Run `& $python .\pc\test_usb_mic.py` for the worker tests without a driver. The separate `test_usb_hardware.py` requires explicit invocation and temporarily creates a recording device. The helper uses a shared private-test VID/PID. Do not publish a bundled test EXE.
+The standard build omits the private USB helper. See [the Windows hardware test](docs/DRIVER.md) for the Rust build, optional `-UsbHelper` argument, local driver setup, limitations and rollback. Run `& $python .\pc\test_usb_mic.py` for the worker tests without a driver. The separate `test_usb_hardware.py` requires explicit invocation and temporarily creates a recording device. The helper uses a shared private-test VID/PID. Do not publish a bundled test EXE. Check the [USB release steps](docs/DRIVER.md#before-publishing-the-usb-build) before preparing downloads.
 
 ## Installation site
 

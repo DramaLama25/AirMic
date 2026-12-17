@@ -18,7 +18,7 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 2. Install **AirMic.apk** on Android. USB file transfer is the safest way. Alternatively click **Get Android app** on the PC and scan the temporary download QR with the phone's normal camera. That download uses plain HTTP, so only use it on a trusted network. If your browser refuses the download, use USB. If Android asks, allow installs for the file manager you use, then revoke that permission after installation.
 3. On the PC, click **Back to pairing** if the download code is still visible. Open **AirMic** on the phone and tap **Scan pairing QR code**. Allow camera access, scan the PC's pairing code and check the PC address. The download and pairing codes are different.
 4. Tap **Start microphone** on the phone and allow microphone access. Notifications give you quick access to Mute and Stop. Speak normally and check that the PC meter moves.
-5. Check **Audio output**. The public receiver selects a compatible virtual cable when available. The private USB test executable starts with **AirMic USB mic** selected. **Stream only** means Windows microphone apps receive no phone audio. **Monitor** means playback goes to a listening device. Choose headphones for monitoring and keep the volume low.
+5. Check **Audio output**. The public receiver selects a compatible virtual cable when available. The private **AirMic-USB-test.exe** starts with **AirMic USB mic** selected. If you run the USB build as **AirMic.exe**, choose **AirMic USB mic** manually each time. **Stream only** means Windows microphone apps receive no phone audio. **Monitor** means playback goes to a listening device. Choose headphones for monitoring and keep the volume low.
 
 ## Hands-free use and external mics
 
@@ -42,7 +42,7 @@ Match the two selections below. Keep the call app’s **speaker** on your usual 
 
 ### Private USB test
 
-On a prepared PC, skip the VAC installer. Open the receiver before the call app so Windows has time to add the input. The USB device exists on the PC. Keep using the Android 1.2 app over Wi-Fi.
+On a prepared PC, skip the VAC installer. Open the receiver before the call app so Windows has time to add the input. The USB device exists on the PC. Keep using the Android 1.2 app over Wi-Fi. Hearing your own voice in headphones confirms monitoring. To check the microphone, watch the meter for the named Windows input.
 
 Windows can make AirMic the default microphone. If the call app still uses Line 1, select the input containing **AirMic** directly. [Check that input while muting and unmuting the phone](DRIVER.md#verify-the-phone-signal). If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
 

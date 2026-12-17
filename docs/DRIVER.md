@@ -2,11 +2,11 @@
 
 **Private hardware test, Windows 1.4-dev.** The USB route passed synthetic audio tests on one Windows 11 x64 PC. A live phone test through that specific input is still pending. The public 1.3 download still uses a virtual cable for the Windows mic picker. If the destination accepts a live WAV URL, the [local stream](USER-GUIDE.md#open-source-setup-for-obs-vlc-or-ffmpeg) works without a virtual driver.
 
-> The USB helper uses [pid.codes 1209:0002](https://pid.codes/1209/0002/), a shared test identifier. This VID/PID is not unique. It is for private testing only. Do not redistribute a device or helper binary using it. Obtain a suitable assigned identifier and check for collisions before distribution.
+> The USB helper uses [pid.codes 1209:0002](https://pid.codes/1209/0002/), a shared test identifier. This VID/PID is not unique. It is for private testing only. Do not redistribute a device or helper binary using it. The [AirMic registration request](https://github.com/pidcodes/pidcodes.github.com/pull/1473) proposes `1209:A14C`. The request is pending. Keep using the test ID for private builds until the registry confirms an assignment.
 
 ## Using a prepared test PC
 
-1. Close any other copy of AirMic on the PC. Start **AirMic-USB-test.exe**. A build containing the helper also offers **AirMic USB mic** under **Audio output**. The private file name or the `--usb-mic` flag selects that route on launch. A normal build keeps the existing cable and stream-only behavior.
+1. Close any other copy of AirMic on the PC. Start **AirMic-USB-test.exe**. A build containing the helper also offers **AirMic USB mic** under **Audio output**. The private file name or the `--usb-mic` flag selects that route on launch. If you start the same build as **AirMic.exe** with no flag, it can select an existing cable instead. Check the output each time you open it.
 2. On Android, scan the pairing QR inside AirMic and tap **Start microphone**. The phone still connects over your private network. No physical USB cable is needed. The 1.2 APK works unchanged.
 3. In Windows Sound or a call app's microphone picker, look for **Line (AirMic)**. It may have a number, such as **Line (2- AirMic)**. Keep the speaker output on the device you normally use. Only the USB capture device is added. Windows may automatically make it the default recording device.
 4. To stop the virtual device, choose another route or close the receiver. The Android Stop control stops the incoming audio. The Windows input stays open and sends silence while the USB route remains selected. If attachment fails, check the driver, close duplicate sessions and choose **Refresh**.
@@ -61,9 +61,19 @@ The hardware test reads only the new AirMic WASAPI input. It checks frequency co
 
 On Windows 11 build 28000, both USB/IP driver binaries and catalogs passed Windows signature checks. With Secure Boot and memory integrity still enabled, Windows loaded its USB audio class driver and exposed one 48 kHz mono input and no new playback endpoint. Two independent shared WASAPI clients recorded 1 kHz and 1.5 kHz tones and returned silence on mute and disconnect. Closing the helper removed the endpoint. The packaged app also passed two synthetic speech sessions through its real QR pairing, pinned TLS, default filters and Windows shared capture.
 
-**First phone test.** An Android phone connected to the 1.4-dev receiver over Wi-Fi. Windows initially selected **Line (2- AirMic)** as its default microphone. That input disappeared about ten seconds after the phone connected. A later check showed AirMic sending audio to **Line 1 (Virtual Audio Cable)**. We could not confirm which input carried the voice during the initial check. All tests took place before the restart requested by the installer.
+**First phone test.** An Android phone connected to the 1.4-dev receiver over Wi-Fi. Windows initially selected **Line (2- AirMic)** as its default microphone. That input disappeared about ten seconds after the phone connected. A later check showed AirMic sending audio to **Line 1 (Virtual Audio Cable)**. We could not confirm which input carried the voice during the initial check. This check took place before the restart requested by the installer.
 
-**Still to verify.** [Verify the phone signal](#verify-the-phone-signal) on the USB input. Check intelligibility in a real call, Wi-Fi latency, long sessions, suspend and resume, and reconnection after a Windows restart. Other Windows builds, recovery from driver failures and simultaneous use with other USB/IP software also need testing. The synthetic speech runs used a local sender and cannot measure phone-to-PC latency.
+**After the restart.** Windows briefly listed the AirMic input again. It disappeared before the phone connected to a subsequent receiver session. The phone reconnected successfully, but the USB input was absent during that session. Windows still listed the virtual cable as the default microphone. These observations confirm that the USB device can appear after a restart. They do not establish that it carried the phone audio or explain why it disappeared.
+
+**Still to verify.** [Verify the phone signal](#verify-the-phone-signal) on the USB input. Check intelligibility in a real call, Wi-Fi latency, long sessions, suspend and resume, and sustained USB capture after a Windows restart. Other Windows builds, recovery from driver failures and simultaneous use with other USB/IP software also need testing. The synthetic speech runs used a local sender and cannot measure phone-to-PC latency.
+
+## Before publishing the USB build
+
+1. Confirm the [registry entry](https://github.com/pidcodes/pidcodes.github.com/tree/master/1209) identifies AirMic and DramaLama25. Check the assigned number against the merged request. A pending pull request or a successful CI check does not allocate an ID.
+2. Update the USB descriptor, lab serial, process lock and test-only notices in [the helper](../experiments/usb-mic/src/main.rs). Set the receiver version, update the setup guides and review the [release checklist](../CONTRIBUTING.md#before-a-release).
+3. Rebuild the helper and Windows receiver from a clean checkout. Compare the embedded helper and APK with the intended files byte for byte. Verify the APK signing certificate and retain third-party notices. Keep the USB/IP installer separate.
+4. Repeat the shared capture test and [live phone check](#verify-the-phone-signal) using the release build. Verify the assigned hardware ID in Device Manager and check the same input after a restart. Test switching back to a cable and confirm the speaker selection.
+5. Generate checksums from the final downloads. Review the release notes, assets and source commit before publishing. Never upload the private test executable.
 
 ## Rollback
 
