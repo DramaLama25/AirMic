@@ -20,7 +20,7 @@ The phone connects over TCP (normally 48765) using TLS 1.2 or newer. After check
 | Echo cancellation | While enabled and connected, Windows loopback reads the selected playback mix, potentially including other apps. It uses short in-memory buffers. PC mute pauses processing. Phone mute leaves the playback reference active. |
 | Local WAV | Copying the URL starts a loopback-only HTTP service on a random port. Apps on this PC with the URL can listen, including across phone reconnects. Remember that clipboard software can retain URLs. Restart the receiver to invalidate one. |
 | APK transfer | The optional temporary HTTP listener on TCP 48766 serves the APK on the selected network. The file transfer is unencrypted and independent of the pinned audio session. Use USB for installation on untrusted networks. |
-| Driver setup | If you approve setup and a local archive is absent, Windows downloads a specific ZIP from the VAC vendor over HTTPS. The app checks its hash before starting the separate installer. The vendor can see the download request. |
+| Driver setup | Windows 1.4-dev has no driver downloader or installer. The optional USB route uses a separately installed USB/IP client. The sound settings button opens Windows Settings. |
 | Private USB route | USB/IP runs on the PC’s loopback interface. Windows apps with microphone access can capture the processed audio. Windows may select this input as its default when it appears. Closing the receiver removes the input and leaves the USB/IP driver installed. |
 | Preferences | Android saves mic settings locally, including the selected device name. A manual Windows language choice is stored under the current user's local application data. |
 

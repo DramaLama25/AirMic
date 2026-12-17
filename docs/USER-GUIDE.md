@@ -36,28 +36,24 @@ Match the two selections below. Keep the call app’s **speaker** on your usual 
 
 | Setup | AirMic on Windows → Audio output | Call app → Microphone |
 | --- | --- | --- |
-| Public 1.3 with VAC Lite | Line 1 (Virtual Audio Cable) | Line 1 (Virtual Audio Cable) |
 | Existing VB-CABLE | CABLE Input | CABLE Output |
 | Private 1.4-dev with the USB helper | AirMic USB mic | Line (AirMic), sometimes numbered **Line (2- AirMic)** |
 
 ### Private USB test
 
-On a prepared PC, skip the VAC installer. Open the receiver before the call app so Windows has time to add the input. The USB device exists on the PC. Keep using the Android 1.2 app over Wi-Fi. Hearing your own voice in headphones confirms monitoring. To check the microphone, watch the meter for the named Windows input.
+Follow the [USB setup guide](install/en.md) if the signed USB/IP client is missing. Open the receiver before the call app so Windows has time to add the input. The USB device exists on the PC. Keep using the Android 1.2 app over Wi-Fi. Hearing your own voice in headphones confirms monitoring. To check the microphone, watch the meter for the named Windows input.
 
-Windows can make AirMic the default microphone. If the call app still uses Line 1, select the input containing **AirMic** directly. [Check that input while muting and unmuting the phone](DRIVER.md#verify-the-phone-signal). If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
+Windows can make AirMic the default microphone. If the call app still uses a previous input, select the input containing **AirMic** directly. [Check that input while muting and unmuting the phone](DRIVER.md#verify-the-phone-signal). If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
 
 **Stop** on the phone releases the phone mic and leaves the Windows input silent. Closing the receiver or changing routes removes the input. After reopening AirMic, scan its new pairing code and recheck the call app’s microphone selection. See [driver setup and rollback](DRIVER.md).
 
-### Virtual audio cable
+### Using an existing virtual audio cable
 
-Apps that require a Windows microphone need a recording device. AirMic can feed a virtual audio cable that you already use. The optional **Set up Windows mic** button starts the independent VAC Lite 4.71 installer after confirmation. The driver is proprietary and free for private home use unrelated to income. See [the author's comparison and license](https://vac.muzychenko.net/en/download.htm). Its Lite edition has a one-client limit. AirMic itself is MIT-licensed.
+If a compatible cable is already installed, you can still use it. Choose the playback end under **Audio output** and the recording end in your call app. Keep system sounds on headphones or speakers. AirMic 1.4-dev does not download or install drivers.
 
-1. Click **Set up Windows mic** if needed, review the driver terms and approve the Windows prompt if you agree. AirMic checks the SHA-256 of the original vac471lite.zip beside it. If absent, it downloads that same release from the vendor. Follow the installer and restart Windows if requested.
-2. AirMic checks for newly installed devices every two seconds while waiting for a cable. If **Line 1 (Virtual Audio Cable)** is missing under **Audio output**, click **Refresh** and select it. Refresh keeps the phone connection and pairing code intact. The status should change to **Mic live** once the phone is streaming to a cable.
-3. In Discord, a game or another call app, set the **microphone** to **Line 1 (Virtual Audio Cable)**. Keep your usual headphones or speakers selected for listening. Check Windows playback defaults if the installer changed them.
-4. Use the call app's microphone test. If its meter stays flat, close other apps using the cable and check Windows Settings → Privacy & security → Microphone → Let desktop apps access your microphone.
+If a newly connected device is missing, click **Refresh**. This keeps the pairing code and phone session. If the meters move in AirMic but the call is silent, check the selected input and **Settings → Privacy & security → Microphone → Let desktop apps access your microphone**.
 
-Avoid sending PC system sounds into the cable.
+For the public Windows 1.3 release, see its [original setup instructions](https://github.com/DramaLama25/AirMic/blob/v1.3.0/docs/USER-GUIDE.md#calls-games-and-chat).
 
 ## Open-source setup for OBS, VLC or FFmpeg
 
@@ -94,4 +90,4 @@ The phone meter shows sound before PC processing. The PC meter shows the filtere
 - When switching networks or reopening the receiver, scan the new code. If recording stops when the phone locks, check the phone's battery limits for AirMic. Move closer to the router if the audio breaks up.
 - After changing sound devices, click **Refresh** in AirMic. If you selected stream-only mode, choose your microphone route manually. Refresh briefly pauses playback. AirMic does not set Windows defaults, but Windows may change them when a device appears or disappears. If system sounds reach the microphone, check that playback uses your headphones or speakers.
 - If **Mic live** appears but the PC meter stays flat when you speak, check the phone's input meter and mute button. Try switching off RNNoise and the noise gate. If the PC meter moves, check the recording device and input level in Windows sound settings.
-- To remove the apps, uninstall AirMic on Android and delete the Windows executable. To clear your language preference, delete %LOCALAPPDATA%\AirMic\language.txt. If you installed VAC Lite, remove it separately through Windows Installed apps. For a USB test PC, follow the [USB/IP rollback instructions](DRIVER.md#rollback).
+- To remove the apps, uninstall AirMic on Android and delete the Windows executable. To clear your language preference, delete %LOCALAPPDATA%\AirMic\language.txt. For a USB test PC, follow the [USB/IP rollback instructions](DRIVER.md#rollback).

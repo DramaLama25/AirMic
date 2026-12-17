@@ -47,10 +47,10 @@ AirMic</a>
 <main>
 <section class="hero">
 <div>
-<div class="release"><bdi>Windows 1.3 · Android 1.2</bdi></div>
+<div class="release"><bdi>Windows 1.4-dev · Android 1.2</bdi></div>
 <h1>Use your Android phone as a Windows microphone</h1>
 <p>Send your voice over Wi-Fi with AirMic. Pair by QR code, use your earbuds or phone mic and control noise and echo on your PC. Free and open source.</p>
-<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download<small>Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download<small>Android 8+ · APK</small></span></a></div>
+<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download<small>AirMic 1.3 · Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download<small>AirMic 1.2 · Android 8+ · APK</small></span></a></div>
 </div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 430" fill="none">
  <defs>
   <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#98b9ce"/><stop offset=".43" stop-color="#314457"/><stop offset="1" stop-color="#53667d"/></linearGradient>
@@ -96,9 +96,13 @@ AirMic</a>
 
 </section>
 <div class="band"><article><h2 id="install">Installation guide</h2>
+<p>This guide covers the private USB test with AirMic 1.4-dev for Windows and AirMic 1.2 for Android. The public Windows 1.3 release has no USB option. Windows sees a virtual USB microphone while the phone sends audio over Wi-Fi.</p>
 <p>You’ll need Windows 11 x64 and Android 8 or later. Pick a language at the top of AirMic on Windows. The phone follows Android. On Android 13 or later, you can also choose Settings → Apps → AirMic → Language.</p>
 <p>AirMic follows the light or dark theme on each device. The phone and PC can use different themes.</p>
 <p>The standalone Windows EXE bundles Python and its libraries. You don’t need to install Python or run any commands.</p>
+<h3>Prepare Windows for calls</h3>
+<p>Skip this step if you only use the OBS stream or if the USB/IP client is already installed. Before setup, create a Windows restore point and finish any transfers to or from USB drives. Setup restarts USB 3.0 root hubs, so connected devices may briefly disconnect.</p>
+<p>Download the signed x64 installer from <a href="https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1">usbip-win2 0.9.8.1</a>. Run the installer as administrator and select <code>Main Files</code> and <code>Client</code>. Restart Windows if prompted.</p>
 <h3>Connect your phone</h3>
 <ol>
 <li>Join the same trusted home network. Open <code>AirMic.exe</code> on your PC. This build is unsigned. Allow firewall access on private networks only.</li>
@@ -107,8 +111,8 @@ AirMic</a>
 <li>Tap <strong>Start microphone</strong> and allow microphone access. Speak and check both meters. Enable notifications to use <strong>Mute</strong> and <strong>Stop</strong> from the notification. Stop releases the mic.</li>
 </ol>
 <h3>Get sound into a call</h3>
-<p>Keep your existing virtual cable if you have one. Otherwise, <strong>Set up Windows mic</strong> offers <a href="https://vac.muzychenko.net/en/download.htm">VAC Lite</a>, a proprietary driver free only for private home use unrelated to income. Check your default speakers after installation.</p>
-<p>Select <strong>Line 1 (Virtual Audio Cable)</strong> under <strong>Audio output</strong> in AirMic and as the <strong>microphone</strong> in your call app. Use separate speakers or headphones. Try the app’s mic test. If the meters move but the call is silent, close other apps using the cable and click <strong>Refresh</strong>.</p>
+<p>Each time you open AirMic on Windows, choose <strong>AirMic USB mic</strong> under <strong>Audio output</strong>. In your call app, select <code>Line (AirMic)</code> as the microphone. Windows may add a number, as in <code>Line (2- AirMic)</code>. Keep your usual headphones or speakers selected for playback.</p>
+<p>Speak and check the call app’s input meter. Mute the mic in AirMic on the phone, check that the meter drops, then unmute it. If the input is missing, click <strong>Refresh</strong> in AirMic and reopen the microphone list in the call app.</p>
 <p>For OBS, choose <strong>Copy local stream URL</strong> and paste it into a Media Source with Local File unchecked. No extra driver is needed.</p>
 <h3>Fine-tune the sound</h3>
 <p>In <strong>Mic settings</strong>, try <strong>Hands-free</strong> for a phone on a desk. For earbuds, connect them to the phone, enable Bluetooth calls and choose them under <strong>Input</strong>. If pairing fails, reopen the receiver and scan the new code.</p>

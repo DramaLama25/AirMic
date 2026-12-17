@@ -1,16 +1,11 @@
 """AirMic Windows desktop controls. Run with 64-bit Python 3.12."""
-import hashlib
-import io
 import math
 import os
 from pathlib import Path
 import shutil
 import sys
-import tempfile
 import time
 from tkinter import filedialog, messagebox
-import urllib.request
-import zipfile
 
 import customtkinter as ui
 import qrcode
@@ -29,8 +24,6 @@ NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
 # an automatic choice, speaker monitor or echo-cancellation reference.
 USB = "AirMic USB mic"
-VAC_URL = "https://software.muzychenko.net/freeware/vac471lite.zip"
-VAC_HASH = "1ed42a7e763bf6237438fb62191ae88b2922f014b37658b29d7801d72c9d5357"
 
 # CustomTkinter tracks AppsUseLightTheme through darkdetect on Windows.
 # Tuples let it repaint the same widgets during a live session.
@@ -55,30 +48,6 @@ def qr(text):
     code.make(fit=True)
     im = code.make_image(fill_color="#0C121E", back_color="white").convert("RGB")
     return ui.CTkImage(im, size=(236, 236))
-
-
-def driver(t):
-    """VAC Lite stays separate. Never run code from a changed archive."""
-    consent = messagebox.askokcancel(t("setup"), "\n\n".join(
-        t(key) for key in ("license", "installer", "after_install")))
-    if not consent:
-        return
-    try:
-        folder = Path(sys.executable).parent if getattr(sys, "frozen", False) else HOME
-        local = folder / "vac471lite.zip"
-        if local.exists():
-            data = local.read_bytes()
-        else:
-            with urllib.request.urlopen(VAC_URL, timeout=12) as response:
-                data = response.read(16000000)
-        if hashlib.sha256(data).hexdigest() != VAC_HASH:
-            raise ValueError(t("mismatch"))
-        dest = Path(tempfile.mkdtemp(prefix="AirMic-VAC-"))
-        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-            archive.extractall(dest)
-        os.startfile(str(dest / "setup.exe"), "runas", cwd=str(dest))
-    except Exception as exc:
-        messagebox.showerror(t("setup_failed"), str(exc))
 
 
 class App(ui.CTk):
@@ -147,7 +116,7 @@ class App(ui.CTk):
                            23, 86, 331, self.choose_device)
         self.button(route, "refresh", 363, 86, 91, self.rescan_devices)
         self.explain = self.label(route, "", 24, 128, 13, theme.SUBTLE, width=430, wraplength=430)
-        self.setup = self.button(route, "", 23, 185, 196, self.setup_mic)
+        self.sound = self.button(route, "", 23, 185, 196, self.open_sound)
         self.copy = self.button(route, "copy", 230, 185, 224, self.copy_url)
 
         self.filters = ui.CTkFrame(self, width=477, height=271, fg_color=theme.PANEL, corner_radius=19)
@@ -265,16 +234,11 @@ class App(ui.CTk):
             self.refresh()
             self.after(2000, self.watch_devices)
 
-    def setup_mic(self):
+    def open_sound(self):
         if self.usb and self.usb.state == "failed" and self.usb.error:
             messagebox.showwarning("AirMic", self.t("usb_failed") + "\n\n" + self.usb.error)
-        elif self.current == USB or any(cable(name) for name in self.devices):
-            # The installer isn't needed a second time. Offer the Windows
-            # sound panel so the user can check the recording device.
-            os.startfile("ms-settings:sound")
         else:
-            self.auto_select = True
-            driver(self.t)
+            os.startfile("ms-settings:sound")
 
     def watch_devices(self):
         snapshot = device_snapshot()
@@ -477,13 +441,23 @@ class App(ui.CTk):
         if name == USB:
             self.usb_state = self.usb.state if self.usb else "starting"
             diagnostics = self.usb_state == "failed" and self.usb.error
-            self.setup.configure(text=self.t("usb_details" if diagnostics else "sound"))
-            self.explain.configure(text=self.t("usb_" + self.usb_state))
+            self.sound.configure(text=self.t("usb_details" if diagnostics else "sound"))
+            key = "usb_" + self.usb_state
+            if self.usb_state == "missing" and not usb_mic.HELPER.is_file():
+                key = "route_stream"
+            self.explain.configure(text=self.t(key))
             return
-        installed = any(cable(key) for key in self.devices)
-        self.setup.configure(text=self.t("sound" if installed else "setup"))
+        self.sound.configure(text=self.t("sound"))
         if name == NONE:
-            text = self.t("route_only" if installed else "route_install")
+            # Only suggest USB on builds that actually include the helper.
+            if self.usb_available:
+                text = self.t("route_usb")
+            elif any(cable(key) for key in self.devices):
+                text = self.t("route_only")
+            elif usb_mic.HELPER.is_file():
+                text = self.t("usb_missing")
+            else:
+                text = self.t("route_stream")
         elif cable(name):
             mic = "CABLE Output" if "vb-audio" in name.lower() else ("DeckX Virtual Microphone" if "deckx" in name.lower() else "Line 1 (Virtual Audio Cable)")
             text = self.t("route_mic", mic=mic)

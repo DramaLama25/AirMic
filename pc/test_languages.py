@@ -43,9 +43,11 @@ class LanguageTests(unittest.TestCase):
                     t(key, mic="Line 1 (Virtual Audio Cable)", time="4:59")
             self.assertIn("4:59", t("transfer", time="4:59"))
             self.assertIn("CABLE Output", t("route_mic", mic="CABLE Output"))
-            self.assertIn("software.muzychenko.net", t("installer"))
-            self.assertIn("vac471lite.zip", t("installer"))
-            self.assertIn("Line 1 (Virtual Audio Cable)", t("after_install"))
+            self.assertIn("USBip", messages["usb_missing"])
+            for key in ("usb_missing", "route_usb"):
+                self.assertIn(messages["usb"], messages[key])
+            self.assertIn("Line (AirMic)", messages["usb_ready"])
+            self.assertTrue({"setup", "installer", "after_install", "route_install"}.isdisjoint(messages))
 
     def test_saved_preference(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, LOCALAPPDATA=folder):

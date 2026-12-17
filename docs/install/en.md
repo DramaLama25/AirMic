@@ -1,10 +1,18 @@
 # Use your phone as a Windows microphone
 
+This guide covers the private USB test with AirMic 1.4-dev for Windows and AirMic 1.2 for Android. The public Windows 1.3 release has no USB option. Windows sees a virtual USB microphone while the phone sends audio over Wi-Fi.
+
 You’ll need Windows 11 x64 and Android 8 or later. Pick a language at the top of AirMic on Windows. The phone follows Android. On Android 13 or later, you can also choose Settings → Apps → AirMic → Language.
 
 AirMic follows the light or dark theme on each device. The phone and PC can use different themes.
 
 The standalone Windows EXE bundles Python and its libraries. You don’t need to install Python or run any commands.
+
+## Prepare Windows for calls
+
+Skip this step if you only use the OBS stream or if the USB/IP client is already installed. Before setup, create a Windows restore point and finish any transfers to or from USB drives. Setup restarts USB 3.0 root hubs, so connected devices may briefly disconnect.
+
+Download the signed x64 installer from [usbip-win2 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1). Run the installer as administrator and select `Main Files` and `Client`. Restart Windows if prompted.
 
 ## Connect your phone
 
@@ -15,9 +23,9 @@ The standalone Windows EXE bundles Python and its libraries. You don’t need to
 
 ## Get sound into a call
 
-Keep your existing virtual cable if you have one. Otherwise, **Set up Windows mic** offers [VAC Lite](https://vac.muzychenko.net/en/download.htm), a proprietary driver free only for private home use unrelated to income. Check your default speakers after installation.
+Each time you open AirMic on Windows, choose **AirMic USB mic** under **Audio output**. In your call app, select `Line (AirMic)` as the microphone. Windows may add a number, as in `Line (2- AirMic)`. Keep your usual headphones or speakers selected for playback.
 
-Select **Line 1 (Virtual Audio Cable)** under **Audio output** in AirMic and as the **microphone** in your call app. Use separate speakers or headphones. Try the app’s mic test. If the meters move but the call is silent, close other apps using the cable and click **Refresh**.
+Speak and check the call app’s input meter. Mute the mic in AirMic on the phone, check that the meter drops, then unmute it. If the input is missing, click **Refresh** in AirMic and reopen the microphone list in the call app.
 
 For OBS, choose **Copy local stream URL** and paste it into a Media Source with Local File unchecked. No extra driver is needed.
 

@@ -74,7 +74,7 @@ def page(lang, offline=False):
     actions = "".join(
         f'<a class="download" href="{FILES}AirMic.{ext}">{DOWNLOAD}<span>{escape(get)}'
         f'<small>{os} · {ext.upper()}</small></span></a>'
-        for ext, os in (("exe","Windows 11 x64"),("apk","Android 8+")))
+        for ext, os in (("exe","AirMic 1.3 · Windows 11 x64"),("apk","AirMic 1.2 · Android 8+")))
     main = f'''
 <header>
 <a class="brand" dir="ltr" href="{url(lang)}">{art("brand.svg")}AirMic</a>
@@ -86,7 +86,7 @@ def page(lang, offline=False):
 <main>
 <section class="hero">
 <div>
-<div class="release"><bdi>Windows 1.3 · Android 1.2</bdi></div>
+<div class="release"><bdi>Windows 1.4-dev · Android 1.2</bdi></div>
 <h1>{escape(title)}</h1>
 <p>{escape(description)}</p>
 <div class="actions">{actions}</div>
@@ -147,8 +147,11 @@ def build(offline):
     sitemap = "\n".join(f"  <url><loc>{url(lang)}</loc></url>" for lang in COPY)
     write(DOCS/"sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n'
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + sitemap + "\n</urlset>\n")
-    index = ["# AirMic · Installation guides", "", "[Download AirMic for Android and Windows](" + REPO + "/releases/latest)",
-             "", "| Language | Guide |", "| --- | --- |"]
+    index = ["# AirMic · Installation guides", "",
+             "The first column covers the private Windows 1.4-dev USB test with Android 1.2. "
+             "The second links to the public Windows 1.3 guides.", "",
+             "[Download AirMic 1.3 for Windows and 1.2 for Android](" + REPO + "/releases/latest)",
+             "", "| USB test guide · 1.4-dev | Public guide · 1.3 |", "| --- | --- |"]
     for lang,(name,_,_,topic,_) in COPY.items():
         index.append(f"| [{name}]({lang}.md) | [{topic}]({url(lang)}) |")
     write(GUIDES/"README.md", "\n".join(index) + "\n")

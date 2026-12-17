@@ -1,10 +1,18 @@
 # AirMic 安装指南 · 用安卓手机做电脑麦克风
 
+USB 麦克风功能仅供内部测试，需要搭配使用 Windows 版 AirMic 1.4-dev 和安卓版 AirMic 1.2。公开发布的 Windows 版 1.3 没有此功能。USB 指的是电脑上的虚拟设备，手机仍通过 Wi-Fi 传输声音。
+
 需要一台运行 Windows 11 x64 的电脑和一部运行 Android 8 或更高版本的手机。电脑端可在窗口顶部的菜单中切换语言。使用 Android 13 或更高版本时，还能在手机的系统设置里单独为 AirMic 选择语言。
 
 AirMic 会自动跟随各自设备的浅色或深色模式。手机和电脑可以使用不同的外观。
 
 Windows 版 EXE 文件已内置 Python 运行环境和所需的库，无需另装 Python，也不用输入命令。
+
+## 在 Windows 上为通话做准备
+
+如果只在 OBS 中使用本地音频流，或电脑已安装 USB/IP 客户端，可以跳过这一步。安装前请先创建 Windows 还原点，等 USB 存储设备传输完所有文件。安装时会重启 USB 3.0 根集线器，已连接的设备可能会短暂断开。
+
+请从 [usbip-win2 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) 单独下载带数字签名的 x64 版安装程序。以管理员身份运行，选择 `Main Files` 和 `Client`。如果 Windows 提示重启，请先重启电脑。
 
 ## 安装应用
 
@@ -20,9 +28,9 @@ Windows 版 EXE 文件已内置 Python 运行环境和所需的库，无需另�
 
 ## 用于通话或 OBS
 
-已有兼容的虚拟音频线就可以继续用。也可以安装 [VAC Lite](https://vac.muzychenko.net/en/download.htm)。这是专有软件，仅限个人在家使用，且用途不得与收入相关。
+每次打开电脑端 AirMic 后，请在**音频输出**中选择**AirMic USB 麦克风**。在通话应用里，将麦克风设为 `Line (AirMic)`。Windows 有时会在名称里加上编号，例如 `Line (2- AirMic)`。播放声音时仍用平常的耳机或扬声器。
 
-使用 VAC 时，把电脑端 AirMic 的**音频输出**和通话应用的麦克风都设为 `Line 1 (Virtual Audio Cable)`。安装后，请确认 Windows 仍通过原来的扬声器或耳机播放声音。
+说几句话，观察通话应用的麦克风电平表。在手机上静音，确认电平降下来，再取消静音。如果找不到麦克风，请在 AirMic 中点**刷新**，然后重新打开通话应用的麦克风列表。
 
 OBS 无需额外安装驱动。点**复制本地流地址**，在 OBS 中添加媒体源，取消勾选“本地文件”，将地址粘贴到“输入”栏。
 

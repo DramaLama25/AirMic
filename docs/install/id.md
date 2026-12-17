@@ -1,10 +1,18 @@
 # Jadikan ponsel sebagai mikrofon di Windows
 
+Opsi mikrofon USB masih dalam uji coba terbatas dengan AirMic 1.4-dev untuk Windows dan AirMic 1.2 untuk Android. Versi 1.3 untuk Windows yang tersedia bagi umum belum memiliki opsi ini. Mikrofon USB adalah perangkat virtual di PC. Suara dari ponsel tetap dikirim lewat Wi-Fi.
+
 Gunakan Windows 11 x64 dan Android 8 atau yang lebih baru. Di PC, pilih bahasa di bagian atas jendela AirMic. Di ponsel, AirMic mengikuti bahasa sistem. Mulai Android 13, Anda bisa mengubahnya lewat Setelan → Aplikasi → AirMic → Bahasa.
 
 AirMic otomatis mengikuti tema terang atau gelap di tiap perangkat. Tema ponsel dan PC boleh berbeda.
 
 Berkas EXE untuk Windows sudah menyertakan Python beserta pustaka yang diperlukan. Anda tidak perlu memasang Python atau menjalankan perintah apa pun.
+
+## Siapkan Windows untuk panggilan
+
+Lewati langkah ini jika Anda hanya menggunakan siaran lokal di OBS atau sudah memasang klien USB/IP. Sebelum memasang klien, buat titik pemulihan Windows dan tunggu sampai transfer berkas ke atau dari drive USB selesai. Selama pemasangan, Windows memulai ulang USB Root Hub (USB 3.0) sehingga perangkat yang terhubung bisa terputus sesaat.
+
+Unduh pemasang x64 yang ditandatangani secara digital dari halaman [usbip-win2 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) secara terpisah. Jalankan sebagai administrator, lalu pilih `Main Files` dan `Client`. Mulai ulang PC jika diminta oleh Windows.
 
 ## Hubungkan ponsel ke PC
 
@@ -15,9 +23,9 @@ Berkas EXE untuk Windows sudah menyertakan Python beserta pustaka yang diperluka
 
 ## Coba lakukan panggilan
 
-Jika sudah punya kabel audio virtual, gunakan kabel itu. Jika belum, klik **Siapkan mikrofon Windows** untuk memasang [VAC Lite](https://vac.muzychenko.net/en/download.htm). Driver berkode tertutup ini gratis khusus untuk penggunaan pribadi di rumah yang tidak menghasilkan pendapatan. Periksa kembali speaker bawaan Windows setelah pemasangan.
+Setiap kali membuka AirMic di PC, pilih **Mikrofon USB AirMic** di bagian **Keluaran audio**. Di aplikasi panggilan, pilih `Line (AirMic)` sebagai mikrofon. Terkadang Windows menambahkan nomor pada namanya, misalnya `Line (2- AirMic)`. Tetap gunakan headphone atau speaker yang biasa Anda pakai untuk mendengarkan.
 
-Pilih **Line 1 (Virtual Audio Cable)** pada **Keluaran audio** di AirMic dan sebagai **mikrofon** di aplikasi panggilan. Dengarkan suara lawan bicara lewat speaker atau headphone. Jika indikator bergerak tetapi suara tidak terdengar saat pengujian, tutup aplikasi lain yang memakai kabel tersebut lalu klik **Segarkan**.
+Bicaralah sambil mengamati indikator mikrofon di aplikasi panggilan. Bisukan mikrofon di ponsel, pastikan indikatornya turun, lalu aktifkan kembali. Jika mikrofon tidak muncul, klik **Segarkan** di AirMic dan buka kembali daftar mikrofon di aplikasi panggilan.
 
 OBS bisa digunakan tanpa driver tambahan. Klik **Salin URL siaran lokal** dan tempel tautannya di sumber media setelah menghapus centang pada opsi berkas lokal.
 

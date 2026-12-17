@@ -47,10 +47,10 @@ AirMic</a>
 <main>
 <section class="hero">
 <div>
-<div class="release"><bdi>Windows 1.3 · Android 1.2</bdi></div>
+<div class="release"><bdi>Windows 1.4-dev · Android 1.2</bdi></div>
 <h1>अपने Android फ़ोन को Windows का माइक बनाएँ</h1>
 <p>AirMic में QR कोड स्कैन करें और फ़ोन या ईयरबड के माइक की आवाज़ वाई-फ़ाई से पीसी तक पहुँचाएँ। शोर और गूँज कम करें। यह ऐप मुफ़्त और ओपन सोर्स है।</p>
-<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>डाउनलोड करें<small>Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>डाउनलोड करें<small>Android 8+ · APK</small></span></a></div>
+<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>डाउनलोड करें<small>AirMic 1.3 · Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>डाउनलोड करें<small>AirMic 1.2 · Android 8+ · APK</small></span></a></div>
 </div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 430" fill="none">
  <defs>
   <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#98b9ce"/><stop offset=".43" stop-color="#314457"/><stop offset="1" stop-color="#53667d"/></linearGradient>
@@ -96,9 +96,13 @@ AirMic</a>
 
 </section>
 <div class="band"><article><h2 id="install">इंस्टॉल करने का तरीका</h2>
+<p>USB माइक का विकल्प फ़िलहाल सिर्फ़ निजी परीक्षण के लिए है। इसके लिए Windows पर AirMic 1.4-dev और Android पर AirMic 1.2 चाहिए। Windows के लिए जारी किए गए संस्करण 1.3 में यह विकल्प नहीं है। USB माइक कंप्यूटर पर बना एक वर्चुअल डिवाइस है। फ़ोन से आवाज़ अब भी Wi-Fi पर ही जाती है।</p>
 <p>Windows 11 x64 और कम से कम Android 8 चाहिए। भाषा कंप्यूटर पर ऊपर के मेन्यू से और Android 13 या नए वर्शन पर AirMic की ऐप सेटिंग से चुनें।</p>
 <p>AirMic हर डिवाइस की लाइट या डार्क थीम अपने आप अपना लेता है। फ़ोन और पीसी की थीम अलग हो सकती हैं।</p>
 <p>Windows की EXE फ़ाइल में Python और ज़रूरी लाइब्रेरी पहले से शामिल हैं। आपको अलग से Python इंस्टॉल करने या कोई कमांड चलाने की ज़रूरत नहीं है।</p>
+<h3>कॉल के लिए Windows को तैयार करें</h3>
+<p>अगर सिर्फ़ OBS में लोकल स्ट्रीम इस्तेमाल करनी है या कंप्यूटर पर USB/IP क्लाइंट पहले से है, तो यह चरण छोड़ दें। इंस्टॉल करने से पहले Windows में रीस्टोर पॉइंट बनाएँ और अगर USB ड्राइव से या उस पर फ़ाइलें कॉपी हो रही हैं, तो काम पूरा होने तक इंतज़ार करें। इंस्टॉल करते समय USB 3.0 रूट हब रीस्टार्ट होते हैं, इसलिए जुड़े डिवाइस कुछ देर के लिए डिस्कनेक्ट हो सकते हैं।</p>
+<p><a href="https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1">usbip-win2 0.9.8.1</a> से डिजिटल हस्ताक्षर वाला x64 इंस्टॉलर अलग से डाउनलोड करें। इसे एडमिनिस्ट्रेटर के तौर पर चलाएँ और <code>Main Files</code> और <code>Client</code> चुनें। Windows कहे तो कंप्यूटर रीस्टार्ट करें।</p>
 <h3>इंस्टॉल करें</h3>
 <ol>
 <li>दोनों डिवाइस एक ही भरोसेमंद निजी नेटवर्क से जोड़ें। भरोसेमंद स्रोत से मिली <code>AirMic.exe</code> खोलें। इस पर डिजिटल हस्ताक्षर नहीं हैं। फ़ायरवॉल में सिर्फ़ निजी नेटवर्क की अनुमति दें।</li>
@@ -112,8 +116,8 @@ AirMic</a>
 <li>फ़ोन मेज़ पर हो तो <strong>माइक की सेटिंग</strong> में <strong>हैंड्स-फ़्री</strong> आज़माएँ। ईयरबड फ़ोन से जोड़ें, ब्लूटूथ कॉल चालू करें और <strong>इनपुट</strong> में ईयरबड चुनें।</li>
 </ol>
 <h3>कॉल या OBS</h3>
-<p>पहले से वर्चुअल ऑडियो केबल है तो वही रखें। <a href="https://vac.muzychenko.net/en/download.htm">VAC Lite</a> एक वैकल्पिक, मालिकाना सॉफ़्टवेयर है। इसे घर पर सिर्फ़ ऐसे निजी कामों में इस्तेमाल करें जिनका कमाई से संबंध न हो।</p>
-<p>VAC के लिए AirMic के <strong>ऑडियो आउटपुट</strong> और कॉल ऐप के माइक में <code>Line 1 (Virtual Audio Cable)</code> चुनें। इंस्टॉलेशन के बाद जाँचें कि Windows की आवाज़ पहले वाले स्पीकर या हेडफ़ोन से आए।</p>
+<p>हर बार कंप्यूटर पर AirMic खोलने के बाद <strong>ऑडियो आउटपुट</strong> में <strong>AirMic USB माइक</strong> चुनें। कॉल ऐप में माइक के लिए <code>Line (AirMic)</code> चुनें। कभी-कभी Windows नाम में नंबर जोड़ देता है, जैसे <code>Line (2- AirMic)</code>। सुनने के लिए अपने सामान्य हेडफ़ोन या स्पीकर ही रखें।</p>
+<p>बोलते हुए कॉल ऐप में माइक का मीटर देखें। फ़ोन पर म्यूट करें। मीटर नीचे आना चाहिए। फिर म्यूट हटा दें। माइक न दिखे तो AirMic में <strong>रीफ़्रेश</strong> दबाएँ और कॉल ऐप में माइक की सूची दोबारा खोलें।</p>
 <p>OBS को अतिरिक्त ड्राइवर नहीं चाहिए। <strong>स्थानीय स्ट्रीम का URL कॉपी करें</strong> चुनें। <code>Media Source</code> जोड़कर <code>Local File</code> से टिक हटाएँ और <code>Input</code> में पता पेस्ट करें।</p>
 <p>आवाज़ न आए तो म्यूट और चुना हुआ माइक जाँचें। पेयरिंग न हो तो नया कोड स्कैन करें।</p>
 <p>इंसानी मार्गदर्शन में OpenAI Codex ने कोड और अनुवाद तैयार किए। अनुवाद की स्वतंत्र समीक्षा नहीं हुई है।</p></article></div>

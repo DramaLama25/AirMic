@@ -73,6 +73,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Android contrast checks failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Desktop language tests failed' }
 & $python .\pc\test_theme.py
 if ($LASTEXITCODE -ne 0) { throw 'Desktop contrast tests failed' }
+& $python .\pc\test_routes.py
+if ($LASTEXITCODE -ne 0) { throw 'Output routing tests failed' }
 & $python .\pc\test_airmic.py
 if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed' }
 & $python .\android\test\pc_test.py $jdk
@@ -108,4 +110,4 @@ Edit the Markdown guides in [docs/install](docs/install/) and the templates in [
 
 Use a protected release key and keep a recoverable backup for future Android updates. Check its certificate fingerprint against your prior release. The Windows build script produces an unsigned EXE. Rebuild the receiver after changing the APK, then compare the SHA-256 of **Save APK** with `$apk`. Generate public checksums from the final binaries after any signing step. A file hash by itself does not identify the publisher.
 
-Package only intended artifacts. Inspect bundled metadata, including wheel RECORD files, for absolute paths and account names. A global Python bytecode cache can record paths outside the environment. Do not upload the working tree, private key directory, virtual environment or test certificates as a release. Retain the [project license](LICENSE), [Android notices](android/NOTICES.txt) and [Windows dependency notices](pc/licenses/). VAC Lite has its own license and is separate from the AirMic build.
+Package only intended artifacts. Inspect bundled metadata, including wheel RECORD files, for absolute paths and account names. A global Python bytecode cache can record paths outside the environment. Do not upload the working tree, private key directory, virtual environment or test certificates as a release. Retain the [project license](LICENSE), [Android notices](android/NOTICES.txt) and [Windows dependency notices](pc/licenses/). The USB/IP client is installed separately.

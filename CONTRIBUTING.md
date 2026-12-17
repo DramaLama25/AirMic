@@ -21,7 +21,7 @@ Choose a task such as pairing, selecting earbuds or stopping from a locked scree
 
 - [ ] Build both applications from a fresh source archive and run all checks in [BUILD.md](BUILD.md).
 - [ ] Verify signing identity, update over the previous APK, compare the embedded APK byte for byte and hash the final files.
-- [ ] Test a fresh installation on a second PC and phone. Confirm a recording in a real call app and check system playback defaults before and after cable setup.
+- [ ] Test a fresh installation on a second PC and phone. Confirm a recording in a real call app and check system playback defaults before and after USB attachment and removal. Follow the [USB release steps](docs/DRIVER.md#before-publishing-the-usb-build) when including the helper.
 - [ ] Test mute, stop, headset unplugging, screen lock, language changes, reconnection, echo with loudspeakers and stream-only mode. Record emulator and physical-device results separately.
 - [ ] Review third-party terms and notices, dependency changes and the AI disclosure. Check public naming, Android package identity and release signing strategy before store submission.
 - [ ] Review the archive file list. Exclude signing material, private IPs, real QR codes, recordings, virtual environments, build products, third-party installers and test devices. Publish only after review.

@@ -1,8 +1,10 @@
 # AirMic · Installation guides
 
-[Download AirMic for Android and Windows](https://github.com/DramaLama25/AirMic/releases/latest)
+The first column covers the private Windows 1.4-dev USB test with Android 1.2. The second links to the public Windows 1.3 guides.
 
-| Language | Guide |
+[Download AirMic 1.3 for Windows and 1.2 for Android](https://github.com/DramaLama25/AirMic/releases/latest)
+
+| USB test guide · 1.4-dev | Public guide · 1.3 |
 | --- | --- |
 | [English](en.md) | [Installation guide](https://dramalama25.github.io/AirMic/) |
 | [简体中文](zh-CN.md) | [安装指南](https://dramalama25.github.io/AirMic/zh-CN/) |

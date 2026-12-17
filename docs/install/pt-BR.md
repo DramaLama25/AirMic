@@ -1,10 +1,18 @@
 # Use o celular como microfone no Windows
 
+A opção de microfone USB está em teste privado com o AirMic 1.4-dev para Windows e o AirMic 1.2 para Android. A versão pública 1.3 para Windows ainda não tem essa opção. O microfone USB é um dispositivo virtual no PC. O celular continua enviando o áudio por Wi-Fi.
+
 Você precisa do Windows 11 x64 e do Android 8 ou mais recente. No PC, escolha o idioma na parte de cima da janela do AirMic. No celular, o app segue o idioma do sistema. A partir do Android 13, você pode alterá-lo em Configurações → Apps → AirMic → Idioma.
 
 O AirMic acompanha o tema claro ou escuro de cada aparelho. Você pode usar o tema escuro no celular e o claro no PC.
 
 O arquivo EXE para Windows já vem com o Python e as bibliotecas necessárias. Você não precisa instalar o Python nem digitar comandos.
+
+## Prepare o Windows para as chamadas
+
+Pule esta etapa se você só usa a transmissão local no OBS ou se já instalou o cliente USB/IP. Antes de instalar, crie um ponto de restauração no Windows e espere terminar a cópia de arquivos entre o PC e suas unidades USB. O instalador reinicia os hubs raiz USB 3.0, o que pode desconectar os dispositivos por alguns instantes.
+
+Baixe separadamente o instalador x64 com assinatura digital na página do [usbip-win2 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1). Execute-o como administrador e selecione `Main Files` e `Client`. Reinicie o PC se o Windows solicitar.
 
 ## Conecte o celular ao PC
 
@@ -15,9 +23,9 @@ O arquivo EXE para Windows já vem com o Python e as bibliotecas necessárias. V
 
 ## Teste o áudio da chamada
 
-Se já usa um cabo de áudio virtual, pode mantê-lo. Caso contrário, **Configurar microfone** oferece o [VAC Lite](https://vac.muzychenko.net/en/download.htm), um driver proprietário gratuito apenas para uso doméstico particular sem geração de renda. Após a instalação, confira a saída de som padrão do Windows.
+Sempre que abrir o AirMic no PC, escolha **Microfone USB AirMic** em **Saída de áudio**. No app de chamadas, selecione `Line (AirMic)` como microfone. O Windows pode incluir um número no nome, como em `Line (2- AirMic)`. Para ouvir, mantenha os fones de ouvido ou alto-falantes de costume.
 
-Selecione **Line 1 (Virtual Audio Cable)** em **Saída de áudio** no AirMic e como **microfone** no app de chamadas. Para ouvir, use fones ou caixas de som. Se os medidores se mexerem mas o teste ficar sem som, feche outros apps que usam o cabo e clique em **Atualizar**.
+Fale e acompanhe o medidor do microfone no app de chamadas. Silencie o microfone no celular, veja se o nível cai e ative o microfone de novo. Se ele não aparecer na lista, clique em **Atualizar** no AirMic e abra novamente a lista de microfones no app de chamadas.
 
 No OBS, dispense o driver extra. Clique em **Copiar URL do fluxo local** e cole o endereço em uma fonte de mídia com a opção “Arquivo local” desmarcada.
 

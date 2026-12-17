@@ -47,10 +47,10 @@ AirMic</a>
 <main>
 <section class="hero">
 <div>
-<div class="release"><bdi>Windows 1.3 · Android 1.2</bdi></div>
+<div class="release"><bdi>Windows 1.4-dev · Android 1.2</bdi></div>
 <h1>Jadikan ponsel Android Anda mikrofon untuk Windows</h1>
 <p>Pindai kode QR di AirMic untuk mengirim suara lewat Wi-Fi. Gunakan mikrofon ponsel atau earbud dan kurangi bising serta gema di PC. Gratis dan bersumber terbuka.</p>
-<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh<small>Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh<small>Android 8+ · APK</small></span></a></div>
+<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh<small>AirMic 1.3 · Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Unduh<small>AirMic 1.2 · Android 8+ · APK</small></span></a></div>
 </div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 430" fill="none">
  <defs>
   <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#98b9ce"/><stop offset=".43" stop-color="#314457"/><stop offset="1" stop-color="#53667d"/></linearGradient>
@@ -96,9 +96,13 @@ AirMic</a>
 
 </section>
 <div class="band"><article><h2 id="install">Panduan pemasangan</h2>
+<p>Opsi mikrofon USB masih dalam uji coba terbatas dengan AirMic 1.4-dev untuk Windows dan AirMic 1.2 untuk Android. Versi 1.3 untuk Windows yang tersedia bagi umum belum memiliki opsi ini. Mikrofon USB adalah perangkat virtual di PC. Suara dari ponsel tetap dikirim lewat Wi-Fi.</p>
 <p>Gunakan Windows 11 x64 dan Android 8 atau yang lebih baru. Di PC, pilih bahasa di bagian atas jendela AirMic. Di ponsel, AirMic mengikuti bahasa sistem. Mulai Android 13, Anda bisa mengubahnya lewat Setelan → Aplikasi → AirMic → Bahasa.</p>
 <p>AirMic otomatis mengikuti tema terang atau gelap di tiap perangkat. Tema ponsel dan PC boleh berbeda.</p>
 <p>Berkas EXE untuk Windows sudah menyertakan Python beserta pustaka yang diperlukan. Anda tidak perlu memasang Python atau menjalankan perintah apa pun.</p>
+<h3>Siapkan Windows untuk panggilan</h3>
+<p>Lewati langkah ini jika Anda hanya menggunakan siaran lokal di OBS atau sudah memasang klien USB/IP. Sebelum memasang klien, buat titik pemulihan Windows dan tunggu sampai transfer berkas ke atau dari drive USB selesai. Selama pemasangan, Windows memulai ulang USB Root Hub (USB 3.0) sehingga perangkat yang terhubung bisa terputus sesaat.</p>
+<p>Unduh pemasang x64 yang ditandatangani secara digital dari halaman <a href="https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1">usbip-win2 0.9.8.1</a> secara terpisah. Jalankan sebagai administrator, lalu pilih <code>Main Files</code> dan <code>Client</code>. Mulai ulang PC jika diminta oleh Windows.</p>
 <h3>Hubungkan ponsel ke PC</h3>
 <ol>
 <li>Sambungkan kedua perangkat ke jaringan rumah yang sama dan tepercaya. Buka <code>AirMic.exe</code> di PC. Versi ini belum ditandatangani secara digital. Saat firewall meminta izin, izinkan akses hanya untuk jaringan privat.</li>
@@ -107,8 +111,8 @@ AirMic</a>
 <li>Ketuk <strong>Aktifkan mikrofon</strong> dan izinkan akses mikrofon. Coba bicara dan lihat apakah kedua indikator bergerak. Aktifkan notifikasi untuk menggunakan tombol <strong>Bisukan</strong> dan <strong>Hentikan</strong>. Tombol kedua menghentikan penggunaan mikrofon.</li>
 </ol>
 <h3>Coba lakukan panggilan</h3>
-<p>Jika sudah punya kabel audio virtual, gunakan kabel itu. Jika belum, klik <strong>Siapkan mikrofon Windows</strong> untuk memasang <a href="https://vac.muzychenko.net/en/download.htm">VAC Lite</a>. Driver berkode tertutup ini gratis khusus untuk penggunaan pribadi di rumah yang tidak menghasilkan pendapatan. Periksa kembali speaker bawaan Windows setelah pemasangan.</p>
-<p>Pilih <strong>Line 1 (Virtual Audio Cable)</strong> pada <strong>Keluaran audio</strong> di AirMic dan sebagai <strong>mikrofon</strong> di aplikasi panggilan. Dengarkan suara lawan bicara lewat speaker atau headphone. Jika indikator bergerak tetapi suara tidak terdengar saat pengujian, tutup aplikasi lain yang memakai kabel tersebut lalu klik <strong>Segarkan</strong>.</p>
+<p>Setiap kali membuka AirMic di PC, pilih <strong>Mikrofon USB AirMic</strong> di bagian <strong>Keluaran audio</strong>. Di aplikasi panggilan, pilih <code>Line (AirMic)</code> sebagai mikrofon. Terkadang Windows menambahkan nomor pada namanya, misalnya <code>Line (2- AirMic)</code>. Tetap gunakan headphone atau speaker yang biasa Anda pakai untuk mendengarkan.</p>
+<p>Bicaralah sambil mengamati indikator mikrofon di aplikasi panggilan. Bisukan mikrofon di ponsel, pastikan indikatornya turun, lalu aktifkan kembali. Jika mikrofon tidak muncul, klik <strong>Segarkan</strong> di AirMic dan buka kembali daftar mikrofon di aplikasi panggilan.</p>
 <p>OBS bisa digunakan tanpa driver tambahan. Klik <strong>Salin URL siaran lokal</strong> dan tempel tautannya di sumber media setelah menghapus centang pada opsi berkas lokal.</p>
 <h3>Sesuaikan mikrofon</h3>
 <p>Jika ponsel diletakkan di meja, coba <strong>Bebas genggam</strong> di <strong>Setelan mikrofon</strong>. Untuk memakai mikrofon earbud, hubungkan earbud ke ponsel, aktifkan panggilan Bluetooth dan pilih perangkat di <strong>Input</strong>. Jika masih gagal tersambung, buka ulang AirMic di PC dan pindai kode baru.</p>

@@ -47,10 +47,10 @@ AirMic</a>
 <main>
 <section class="hero">
 <div>
-<div class="release"><bdi>Windows 1.3 · Android 1.2</bdi></div>
+<div class="release"><bdi>Windows 1.4-dev · Android 1.2</bdi></div>
 <h1>অ্যান্ড্রয়েড ফোনকে উইন্ডোজের মাইক বানান</h1>
 <p>AirMic দিয়ে কিউআর কোড স্ক্যান করে ফোন বা ইয়ারবাডের মাইক থেকে ওয়াই-ফাইয়ের মাধ্যমে পিসিতে কথা পাঠান। পিসি থেকেই কমান আশপাশের শব্দ আর প্রতিধ্বনি। অ্যাপটি বিনা মূল্যে ব্যবহার করা যায়, সোর্স কোডও উন্মুক্ত।</p>
-<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>ডাউনলোড করুন<small>Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>ডাউনলোড করুন<small>Android 8+ · APK</small></span></a></div>
+<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>ডাউনলোড করুন<small>AirMic 1.3 · Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>ডাউনলোড করুন<small>AirMic 1.2 · Android 8+ · APK</small></span></a></div>
 </div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 430" fill="none">
  <defs>
   <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#98b9ce"/><stop offset=".43" stop-color="#314457"/><stop offset="1" stop-color="#53667d"/></linearGradient>
@@ -96,9 +96,13 @@ AirMic</a>
 
 </section>
 <div class="band"><article><h2 id="install">ইনস্টল করার নিয়ম</h2>
+<p>USB মাইকের সুবিধাটি আপাতত শুধু সীমিত পরিসরে পরীক্ষা করা হচ্ছে। এর জন্য কম্পিউটারে AirMic 1.4-dev এবং অ্যান্ড্রয়েড ফোনে AirMic 1.2 লাগবে। সবার জন্য প্রকাশিত Windows সংস্করণ 1.3-এ এই সুবিধা নেই। USB মাইকটি কম্পিউটারের একটি ভার্চুয়াল ডিভাইস। ফোন থেকে শব্দ আগের মতোই Wi-Fi দিয়ে যায়।</p>
 <p>কম্পিউটারে Windows 11 x64 আর ফোনে Android 8 বা পরের কোনো সংস্করণ লাগবে। কম্পিউটারে ওপরের মেনু থেকে ভাষা বেছে নিন। Android 13 থেকে ফোনের সেটিংসে AirMic-এর ভাষা আলাদাভাবে বাছতে পারবেন।</p>
 <p>ফোন ও পিসিতে আলাদা থিম থাকলেও সমস্যা নেই। প্রতিটি ডিভাইসে সিস্টেমের সেটিংস অনুযায়ী AirMic নিজে থেকেই লাইট বা ডার্ক থিমে চলে যায়।</p>
 <p>উইন্ডোজের EXE ফাইলেই পাইথন ও প্রয়োজনীয় লাইব্রেরিগুলো আছে। আলাদা করে পাইথন ইনস্টল করতে বা কোনো কমান্ড চালাতে হবে না।</p>
+<h3>কলের জন্য Windows প্রস্তুত করুন</h3>
+<p>শুধু OBS-এ স্থানীয় স্ট্রিম ব্যবহার করলে বা কম্পিউটারে USB/IP ক্লায়েন্ট আগে থেকেই ইনস্টল করা থাকলে এই ধাপটি বাদ দিন। ইনস্টল করার আগে Windows-এ একটি রিস্টোর পয়েন্ট তৈরি করুন। USB ড্রাইভে বা সেখান থেকে ফাইল কপি হলে কাজটি শেষ হওয়া পর্যন্ত অপেক্ষা করুন। ইনস্টল করার সময় USB 3.0 রুট হাবগুলো রিস্টার্ট হয় বলে কিছুক্ষণের জন্য ডিভাইসগুলোর সংযোগ বিচ্ছিন্ন হতে পারে।</p>
+<p><a href="https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1">usbip-win2 0.9.8.1</a> থেকে ডিজিটাল স্বাক্ষরযুক্ত x64 ইনস্টলারটি আলাদাভাবে ডাউনলোড করুন। অ্যাডমিনিস্ট্রেটর হিসেবে চালিয়ে <code>Main Files</code> ও <code>Client</code> বাছুন। Windows থেকে রিস্টার্ট করতে বললে কম্পিউটার রিস্টার্ট করুন।</p>
 <h3>ইনস্টল করুন</h3>
 <ol>
 <li>ফোন আর কম্পিউটার একই বিশ্বস্ত ব্যক্তিগত নেটওয়ার্কে রাখুন। বিশ্বস্ত উৎস থেকে পাওয়া <code>AirMic.exe</code> খুলুন। এতে ডিজিটাল স্বাক্ষর নেই। ফায়ারওয়ালে শুধু ব্যক্তিগত নেটওয়ার্কের অনুমতি দিন।</li>
@@ -112,8 +116,8 @@ AirMic</a>
 <li>ফোন টেবিলে রাখলে <strong>মাইকের সেটিংস</strong> থেকে <strong>হ্যান্ডস-ফ্রি</strong> বাছুন। ইয়ারবাড ফোনে যুক্ত করে ব্লুটুথ সেটিংসে কল চালু করুন। তারপর <strong>ইনপুট</strong> থেকে ইয়ারবাড বাছুন।</li>
 </ol>
 <h3>কল বা OBS</h3>
-<p>আগের ভার্চুয়াল অডিও কেবল থাকলে সেটাই রাখুন। প্রয়োজনে <a href="https://vac.muzychenko.net/en/download.htm">VAC Lite</a> ব্যবহার করতে পারেন। এই মালিকানাধীন সফটওয়্যার শুধু বাড়িতে এমন ব্যক্তিগত কাজের জন্য, যার সঙ্গে আয়ের সম্পর্ক নেই।</p>
-<p>VAC ব্যবহার করলে AirMic-এর <strong>অডিও আউটপুট</strong> এবং কলের অ্যাপের মাইক দুটিতেই <code>Line 1 (Virtual Audio Cable)</code> বাছুন। ইনস্টল করার পর Windows-এর শব্দ আগের স্পিকার বা হেডফোনেই যাচ্ছে কি না দেখুন।</p>
+<p>প্রতিবার কম্পিউটারে AirMic খোলার পর <strong>অডিও আউটপুট</strong> থেকে <strong>AirMic USB মাইক</strong> বাছুন। কলের অ্যাপে মাইক হিসেবে <code>Line (AirMic)</code> বাছুন। Windows কখনও কখনও নামের সঙ্গে নম্বর যোগ করে, যেমন <code>Line (2- AirMic)</code>। শোনার জন্য আগের হেডফোন বা স্পিকারই রাখুন।</p>
+<p>কথা বলে কলের অ্যাপে মাইকের মিটার দেখুন। ফোনে মিউট করে দেখুন মিটার নেমে যায় কি না। তারপর মিউট তুলে দিন। মাইকটি তালিকায় না থাকলে AirMic-এ <strong>রিফ্রেশ</strong> চাপুন এবং কলের অ্যাপে মাইকের তালিকাটি আবার খুলুন।</p>
 <p>OBS-এর জন্য আলাদা ড্রাইভার লাগবে না। <strong>স্থানীয় স্ট্রিমের URL কপি করুন</strong> চাপুন। <code>Media Source</code> যোগ করে <code>Local File</code> থেকে টিক তুলে <code>Input</code> ঘরে লিংক পেস্ট করুন।</p>
 <p>শব্দ না পেলে দুই ডিভাইসেই মিউট আর মাইকের সেটিংস দেখুন। পেয়ারিং না হলে নতুন কোড স্ক্যান করুন।</p>
 <p>মানুষের নির্দেশনায় OpenAI Codex এই প্রকল্পের কোড ও অনুবাদ তৈরি করেছে। অনুবাদের ভাষা স্বাধীনভাবে যাচাই করা হয়নি।</p></article></div>

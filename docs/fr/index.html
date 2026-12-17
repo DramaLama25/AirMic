@@ -47,10 +47,10 @@ AirMic</a>
 <main>
 <section class="hero">
 <div>
-<div class="release"><bdi>Windows 1.3 · Android 1.2</bdi></div>
+<div class="release"><bdi>Windows 1.4-dev · Android 1.2</bdi></div>
 <h1>Utilisez votre téléphone Android comme micro sous Windows</h1>
 <p>Scannez un code QR et transmettez votre voix en Wi-Fi avec AirMic. Utilisez le micro du téléphone ou des écouteurs et réduisez le bruit et l’écho sur le PC. Logiciel libre et gratuit.</p>
-<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Télécharger<small>Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Télécharger<small>Android 8+ · APK</small></span></a></div>
+<div class="actions"><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.exe"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Télécharger<small>AirMic 1.3 · Windows 11 x64 · EXE</small></span></a><a class="download" href="https://github.com/DramaLama25/AirMic/releases/latest/download/AirMic.apk"><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Télécharger<small>AirMic 1.2 · Android 8+ · APK</small></span></a></div>
 </div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 430" fill="none">
  <defs>
   <linearGradient id="frame" x2="1" y2="1"><stop stop-color="#98b9ce"/><stop offset=".43" stop-color="#314457"/><stop offset="1" stop-color="#53667d"/></linearGradient>
@@ -96,9 +96,13 @@ AirMic</a>
 
 </section>
 <div class="band"><article><h2 id="install">Guide d’installation</h2>
+<p>Le micro USB est en cours de test privé avec AirMic 1.4-dev pour Windows et AirMic 1.2 pour Android. La version publique 1.3 pour Windows ne propose pas cette option. Le micro USB est un périphérique virtuel sur le PC. Le téléphone continue à transmettre le son en Wi-Fi.</p>
 <p>Il vous faut Windows 11 x64 et Android 8 ou une version ultérieure. Sur le PC, choisissez la langue en haut de la fenêtre AirMic. Le téléphone utilise la langue du système. À partir d’Android 13, vous pouvez la modifier dans Paramètres → Applications → AirMic → Langue.</p>
 <p>AirMic reprend le thème clair ou sombre de chaque appareil. Vous pouvez donc utiliser le thème sombre sur le téléphone et le thème clair sur le PC.</p>
 <p>Le fichier EXE pour Windows contient Python et les bibliothèques nécessaires. Vous n’avez rien à installer pour Python et aucune commande à saisir.</p>
+<h3>Préparer Windows pour les appels</h3>
+<p>Passez cette étape si vous utilisez uniquement le flux local dans OBS ou si le client USB/IP est déjà installé. Avant l’installation, créez un point de restauration dans Windows et attendez la fin des transferts de fichiers sur vos supports USB. L’installation redémarre les concentrateurs USB 3.0 racine, ce qui peut déconnecter brièvement les périphériques.</p>
+<p>Téléchargez séparément le programme d’installation x64 signé sur la page de <a href="https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1">usbip-win2 0.9.8.1</a>. Exécutez-le en tant qu’administrateur et sélectionnez <code>Main Files</code> et <code>Client</code>. Redémarrez le PC si Windows vous le demande.</p>
 <h3>Associer le téléphone au PC</h3>
 <ol>
 <li>Connectez les deux appareils au même réseau privé de confiance. Lancez <code>AirMic.exe</code> sur le PC. Cette version ne porte pas de signature numérique. Autorisez le pare-feu à laisser passer AirMic sur les réseaux privés uniquement.</li>
@@ -107,8 +111,8 @@ AirMic</a>
 <li>Touchez <strong>Activer le micro</strong> et autorisez son utilisation. Parlez et vérifiez les deux indicateurs. Autorisez les notifications pour accéder aux commandes <strong>Couper</strong> et <strong>Arrêter</strong>. La seconde libère le micro.</li>
 </ol>
 <h3>Faire un essai d’appel</h3>
-<p>Gardez votre câble audio virtuel si vous en avez un. Sinon, <strong>Configurer le micro</strong> propose <a href="https://vac.muzychenko.net/en/download.htm">VAC Lite</a>. Ce pilote propriétaire est gratuit uniquement pour un usage privé à domicile sans lien avec une activité rémunérée. Vérifiez la sortie audio par défaut après l’installation.</p>
-<p>Choisissez <strong>Line 1 (Virtual Audio Cable)</strong> comme <strong>Sortie audio</strong> dans AirMic et comme <strong>micro</strong> dans votre application d’appel. Écoutez votre interlocuteur au casque ou sur vos enceintes. Si les indicateurs bougent mais que le test reste muet, fermez les autres applications qui utilisent le câble et cliquez sur <strong>Actualiser</strong>.</p>
+<p>À chaque ouverture d’AirMic sur le PC, choisissez <strong>Micro USB AirMic</strong> dans <strong>Sortie audio</strong>. Dans votre application d’appel, sélectionnez <code>Line (AirMic)</code> comme micro. Windows ajoute parfois un numéro au nom, par exemple <code>Line (2- AirMic)</code>. Gardez votre casque ou vos enceintes habituelles pour l’écoute.</p>
+<p>Parlez et observez le niveau du micro dans l’application d’appel. Coupez le micro sur le téléphone, vérifiez que le niveau baisse, puis réactivez-le. Si le micro ne figure pas dans la liste, cliquez sur <strong>Actualiser</strong> dans AirMic et rouvrez la liste des micros dans l’application d’appel.</p>
 <p>Pour OBS, aucun pilote supplémentaire n’est nécessaire. Cliquez sur <strong>Copier l’URL du flux local</strong> et collez le lien dans une source média après avoir décoché « Fichier local ».</p>
 <h3>Adapter la prise de son</h3>
 <p>Si le téléphone est posé sur le bureau, essayez <strong>Mains libres</strong> dans <strong>Réglages du micro</strong>. Pour utiliser des écouteurs, connectez-les au téléphone, activez les appels Bluetooth et sélectionnez-les sous <strong>Entrée</strong>. Si l’association échoue, relancez AirMic sur le PC et scannez le nouveau code.</p>

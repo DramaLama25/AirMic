@@ -16,16 +16,16 @@ The Windows app, Android app, notification controls and [setup guides](docs/inst
 
 ## Choose where your voice goes
 
-The public download and all 11 installation guides cover **AirMic 1.3 for Windows**. The **1.4-dev USB test** on this branch uses the same Android 1.2 app. Windows sees a virtual USB microphone while your phone sends audio over Wi-Fi.
+The [public installation site](https://dramalama25.github.io/AirMic/) covers Windows 1.3. The [11 guides on this branch](docs/install/README.md) cover the private 1.4-dev build. The **1.4-dev USB test** on this branch uses the same Android 1.2 app. Windows sees a virtual USB microphone while your phone sends audio over Wi-Fi.
 
 | Destination | What you need |
 | --- | --- |
-| Windows 1.3 · Calls, games and chat | A compatible virtual audio cable. The optional VAC Lite setup has [private home use restrictions](https://vac.muzychenko.net/en/download.htm). |
+| Windows 1.3 · Calls, games and chat | A compatible virtual audio cable. See the [1.3 guide](https://github.com/DramaLama25/AirMic/blob/v1.3.0/docs/USER-GUIDE.md). |
 | Windows 1.4-dev · Private USB test | A [receiver built with the USB helper](docs/DRIVER.md) and a separately installed USB/IP client. Choose **AirMic USB mic** in AirMic and **Line (AirMic)** in your call app. This route needs no virtual audio cable. |
 | OBS Studio, VLC or another app that accepts a live WAV URL | The local stream built into AirMic. No added audio driver. |
 | Your own headphones | Select them in the Windows receiver at low volume for a quick sound check. |
 
-AirMic is free and MIT-licensed. The Windows app does not bundle VAC. The USB prototype uses a shared test identifier and is excluded from the public download. See [what worked on the test PC and what remains unverified](docs/DRIVER.md#results-and-limitations).
+AirMic is free and MIT-licensed. The 1.4-dev receiver leaves driver installation to you and works with compatible cables already on your PC. The USB prototype uses a shared test identifier and is excluded from the public download. See [what worked on the test PC and what remains unverified](docs/DRIVER.md#results-and-limitations).
 
 ## First sound check
 
