@@ -41,13 +41,16 @@ fn one_airmic_block_with_no_playback_interface() {
     // Two separate requests exercise continuity across the 5 ms boundary.
     let mut data = Vec::new();
     for start_ns in [0, 5_000_000] {
-        let timing = IsoTiming { start_ns, packet_ns: 125_000 };
+        let timing = IsoTiming {
+            start_ns,
+            packet_ns: 125_000,
+        };
         let lengths = device.iso_in(0x82, timing, &[24; 40], &mut data);
         assert_eq!(lengths, [24; 40]);
     }
     assert_eq!(data.len(), 480 * 4);
-    for (sample, slot) in pcm.iter().zip(data.chunks_exact(4)) {
+    for (sample, slot) in pcm.iter().zip(data.as_chunks::<4>().0) {
         let [lo, hi] = sample.to_le_bytes();
-        assert_eq!(slot, [0, 0, lo, hi]);
+        assert_eq!(*slot, [0, 0, lo, hi]);
     }
 }

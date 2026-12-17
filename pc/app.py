@@ -17,14 +17,18 @@ import qrcode
 from PIL import Image
 
 import theme
+import usb_mic
 from audio import outputs, cable, device_snapshot, preferred_output
 from echo import DEFAULT, Echo
 from i18n import Labels, preference, save_preference
 from receiver import Receiver, networks
 
-VERSION = "1.3"
+VERSION = "1.4-dev"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
+# Keep USB out of the list of real playback endpoints. It can never become
+# an automatic choice, speaker monitor or echo-cancellation reference.
+USB = "AirMic USB mic"
 VAC_URL = "https://software.muzychenko.net/freeware/vac471lite.zip"
 VAC_HASH = "1ed42a7e763bf6237438fb62191ae88b2922f014b37658b29d7801d72c9d5357"
 
@@ -78,7 +82,7 @@ def driver(t):
 
 
 class App(ui.CTk):
-    def __init__(self):
+    def __init__(self, use_usb=False):
         super().__init__()
         self.title(f"AirMic {VERSION}")
         self.t = Labels(preference())
@@ -89,6 +93,9 @@ class App(ui.CTk):
         self.iconbitmap(str(HOME / "AirMic.ico"))
         self.addresses = networks()
         self.engine = None
+        self.usb = None
+        self.usb_state = None
+        self.usb_available = usb_mic.available()
         self.sharing = False
         self.last_peak = 0
         self.current = NONE
@@ -128,15 +135,16 @@ class App(ui.CTk):
                                        fg_color=theme.FIELD, progress_color=theme.ACCENT)
         self.level.set(0)
         self.level.place(x=24, y=60)
-        self.auto_select = True
+        self.auto_select = not use_usb
         self.snapshot = device_snapshot()
         self.devices = {NONE: None}
         try:
             self.devices.update(outputs())
         except Exception as exc:
             messagebox.showwarning(self.t("playback_failed"), str(exc))
-        self.current = preferred_output(self.devices, None, True) or NONE
-        self.output = menu(route, self.devices, self.current, 23, 86, 331, self.choose_device)
+        self.current = USB if use_usb else preferred_output(self.devices, None, True) or NONE
+        self.output = menu(route, self.output_names(), self.output_name(self.current),
+                           23, 86, 331, self.choose_device)
         self.button(route, "refresh", 363, 86, 91, self.rescan_devices)
         self.explain = self.label(route, "", 24, 128, 13, theme.SUBTLE, width=430, wraplength=430)
         self.setup = self.button(route, "", 23, 185, 196, self.setup_mic)
@@ -229,10 +237,15 @@ class App(ui.CTk):
             self.echo_status.configure(text=t("echo_off"))
 
     def output_name(self, name):
+        if name == USB:
+            return self.t("usb")
         return self.t("none") if name == NONE else name
 
     def output_names(self):
-        return [self.output_name(n) for n in self.devices]
+        names = [self.output_name(n) for n in self.devices]
+        if self.usb_available or self.current == USB:
+            names.insert(1, self.t("usb"))
+        return names
 
     def pair_labels(self):
         t = self.t
@@ -253,7 +266,9 @@ class App(ui.CTk):
             self.after(2000, self.watch_devices)
 
     def setup_mic(self):
-        if any(cable(name) for name in self.devices):
+        if self.usb and self.usb.state == "failed" and self.usb.error:
+            messagebox.showwarning("AirMic", self.t("usb_failed") + "\n\n" + self.usb.error)
+        elif self.current == USB or any(cable(name) for name in self.devices):
             # The installer isn't needed a second time. Offer the Windows
             # sound panel so the user can check the recording device.
             os.startfile("ms-settings:sound")
@@ -275,12 +290,14 @@ class App(ui.CTk):
         # If someone explicitly picks stream-only, respect that preference
         # even when another device appears on the PC.
         self.auto_select = False
-        self.select_device(NONE if name == self.t("none") else name)
+        choices = {self.t("none"): NONE, self.t("usb"): USB}
+        self.select_device(choices.get(name, name))
 
     def rescan_devices(self):
         if not self.engine:
             return
         self.stop_echo()
+        self.usb_available = usb_mic.available()
         old = self.current if self.current != NONE else None
         self.engine.playback.select(None)
         self.devices = {NONE: None}
@@ -290,12 +307,14 @@ class App(ui.CTk):
             messagebox.showwarning(self.t("refresh_failed"), str(exc))
         self.output.configure(values=self.output_names())
         self.speakers.configure(values=self.speaker_names())
-        name = preferred_output(self.devices, old, self.auto_select) or NONE
+        name = USB if old == USB else preferred_output(self.devices, old, self.auto_select) or NONE
         self.output.set(self.output_name(name))
         self.select_device(name)
 
     def connect(self, name):
+        muted = bool(self.engine and self.engine.controls.muted)
         if self.engine:
+            self.stop_usb()
             self.stop_echo()
             self.engine.close()
         try:
@@ -309,7 +328,8 @@ class App(ui.CTk):
             self.toggle_filter(key)
         self.engine.controls.gain = self.gain.get()
         self.engine.controls.threshold = self.threshold.get()
-        self.mute_style(False)
+        self.engine.controls.muted = muted
+        self.mute_style(muted)
         self.select_device(self.current)
         self.show_pair()
 
@@ -422,20 +442,44 @@ class App(ui.CTk):
             self.copy.configure(text=self.t("copied"))
             self.after(2300, lambda: self.copy.configure(text=self.t("copy")))
 
+    def stop_usb(self):
+        if self.usb:
+            self.usb.close()
+            self.usb = None
+        self.usb_state = None
+
     def select_device(self, name):
         if not self.engine:
+            self.current = name
+            self.output_labels()
             return
+        if name != USB:
+            self.stop_usb()
         try:
-            self.engine.playback.select(self.devices[name])
+            self.engine.playback.select(None if name == USB else self.devices[name])
+            if name == USB and (not self.usb or self.usb.state in ("failed", "missing")):
+                # Only a deliberate selection, Refresh or --usb-mic starts a
+                # helper. Never redirect a failed microphone to the speakers.
+                self.stop_usb()
+                self.usb = usb_mic.UsbMic(self.engine)
         except Exception as exc:
+            self.stop_usb()
             messagebox.showerror(self.t("playback_failed"), str(exc))
             name = NONE
             self.output.set(self.output_name(name))
         self.current = name
+        if not self.usb_available:
+            self.output.configure(values=self.output_names())
         self.output_labels()
 
     def output_labels(self):
         name = self.current
+        if name == USB:
+            self.usb_state = self.usb.state if self.usb else "starting"
+            diagnostics = self.usb_state == "failed" and self.usb.error
+            self.setup.configure(text=self.t("usb_details" if diagnostics else "sound"))
+            self.explain.configure(text=self.t("usb_" + self.usb_state))
+            return
         installed = any(cable(key) for key in self.devices)
         self.setup.configure(text=self.t("sound" if installed else "setup"))
         if name == NONE:
@@ -451,6 +495,8 @@ class App(ui.CTk):
         if self.engine:
             ctl = self.engine.controls
             ctl.muted = not ctl.muted
+            if self.usb and ctl.muted:
+                self.usb.silence()
             self.engine.playback.clear()
             self.mute_style(ctl.muted)
 
@@ -470,13 +516,21 @@ class App(ui.CTk):
             if secs == 0:
                 self.show_pair()
         state = self.t("waiting")
-        if e.peer:
+        if self.usb and self.usb_state != self.usb.state:
+            self.output_labels()
+        usb_error = self.usb_state in ("missing", "failed")
+        if self.usb_state == "starting":
+            state = self.t("usb_starting")
+        elif usb_error:
+            state = self.t("usb_unavailable")
+        elif e.peer:
             seconds = int(now - e.started)
-            route = "live" if cable(self.current) else ("stream" if self.current == NONE else "monitor")
+            is_mic = self.current == USB or cable(self.current)
+            route = "live" if is_mic else ("stream" if self.current == NONE else "monitor")
             state = f"{self.t(route)}  /  {e.peer}  /  {seconds//60:02}:{seconds%60:02}"
         if e.controls.muted:
             state = self.t("muted")
-        self.status.configure(text=state, text_color=theme.MUTED if e.controls.muted else theme.ACCENT)
+        self.status.configure(text=state, text_color=theme.MUTED if e.controls.muted or usb_error else theme.ACCENT)
         self.last_peak = max(e.playback.level, self.last_peak * .78)
         db = round(20 * math.log10(max(.0001, self.last_peak)))
         self.level.set(max(0, (db + 60) / 60))
@@ -485,6 +539,7 @@ class App(ui.CTk):
         self.after(65, self.refresh)
 
     def exit_app(self):
+        self.stop_usb()
         if self.engine:
             self.stop_echo()
             self.engine.close()
@@ -492,4 +547,12 @@ class App(ui.CTk):
 
 
 if __name__ == "__main__":
-    App().mainloop()
+    # The private USB test build is explicitly named for its default route.
+    # Regular builds keep the user's existing cable-selection behavior.
+    usb_build = (getattr(sys, "frozen", False)
+                 and Path(sys.executable).stem.casefold() == "airmic-usb-test")
+    app = App(use_usb=usb_build or "--usb-mic" in sys.argv[1:])
+    try:
+        app.mainloop()
+    finally:
+        app.stop_usb()

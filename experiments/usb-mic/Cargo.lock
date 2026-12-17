@@ -3,10 +3,11 @@
 version = 4
 
 [[package]]
-name = "airmic-usb-format-check"
+name = "airmic-usb"
 version = "0.1.0"
 dependencies = [
  "usbip-audio",
+ "windows-sys",
 ]
 
 [[package]]

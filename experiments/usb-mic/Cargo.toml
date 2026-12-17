@@ -1,9 +1,13 @@
 [package]
-name = "airmic-usb-format-check"
+name = "airmic-usb"
 version = "0.1.0"
 license = "MIT"
 edition = "2021"
 publish = false
 
-[dev-dependencies]
+[dependencies]
 usbip-audio = { git = "https://github.com/network-audio/usbip-audio", rev = "58032ab0664ffec1d0c178f40a3a69359c21f597" }
+windows-sys = { version = "0.59", features = ["Win32_NetworkManagement_IpHelper", "Win32_Foundation", "Win32_System_Threading", "Win32_Security"] }
+
+[profile.release]
+strip = "symbols"

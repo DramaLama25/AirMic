@@ -96,6 +96,10 @@ While connected, try several languages in the top menu. Check the pairing instru
 
 The [local PyInstaller hooks](pc/hooks/) select standard Windows x64 PortAudio and the Windows WebRTC audio processor. The packaged app ignores the optional ASIO flag in its own process. Test light and dark application settings while connected on both systems. Check QR contrast, input menus, sliders, echo and mute. Confirm changing appearance preserves the active stream.
 
+## Optional USB microphone experiment
+
+The standard build omits the private USB helper. See [the Windows hardware test](docs/DRIVER.md) for the Rust build, optional `-UsbHelper` argument, local driver setup, limitations and rollback. Run `& $python .\pc\test_usb_mic.py` for the worker tests without a driver. The separate `test_usb_hardware.py` requires explicit invocation and temporarily creates a recording device. The helper uses a shared private-test VID/PID. Do not publish a bundled test EXE.
+
 ## Installation site
 
 Edit the Markdown guides in [docs/install](docs/install/) and the templates in [site](site/). From the root, run `python -B site/build.py` and commit the regenerated pages, sitemap and index. Use `python -B site/build.py --offline ../AirMic-guide.html` to also create the single-file guide. The generator supports headings, paragraphs, numbered steps, bold labels, inline code and HTTPS links. Serve `docs` as a static site or run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` for a local preview. The repository publishes the main branch's docs folder via GitHub Pages. Forks must adjust the repository and canonical site URLs in the generator. Update the social preview image when the product branding changes.

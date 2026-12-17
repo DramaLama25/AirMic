@@ -22,7 +22,7 @@ The Windows app, Android app, notification controls and [setup guides](docs/inst
 | OBS Studio, VLC or another app that accepts a live WAV URL | The local stream built into AirMic. No added audio driver. |
 | Your own headphones | Select them in the Windows receiver at low volume for a quick sound check. |
 
-AirMic itself is free and MIT-licensed. The Windows app does not bundle VAC. If you already have a compatible cable, keep using it. A [recording-only USB prototype](docs/DRIVER.md) is being evaluated separately.
+AirMic itself is free and MIT-licensed. The Windows app does not bundle VAC. If you already have a compatible cable, keep using it. The [recording-only USB prototype](docs/DRIVER.md) on this branch passed shared-mode capture tests on one Windows 11 PC. The public 1.3 download does not include that prototype.
 
 ## First sound check
 

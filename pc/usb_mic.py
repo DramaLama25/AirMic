@@ -1,0 +1,176 @@
+"""Opt-in local USB microphone. The phone and WAV listeners stay independent."""
+from collections import deque
+import os
+from pathlib import Path
+import subprocess
+import threading
+import time
+
+
+HELPER = Path(__file__).with_name("airmic-usb.exe")
+SILENCE = bytes(480 * 2)  # 10 ms of 48 kHz mono PCM16, the helper's wire format.
+START_TIMEOUT = 30
+DETACH_TIMEOUT = 5
+WRITE_TIMEOUT = 2
+
+
+def available():
+    base = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
+    return bool(base) and HELPER.is_file() and (Path(base) / "USBip" / "usbip.exe").is_file()
+
+
+def _spawn():
+    # Use the packaged absolute path and the current user's token. Never run
+    # a shell, ask for elevation, or search PATH for the helper.
+    return subprocess.Popen([str(HELPER)], bufsize=0, stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+class UsbMic:
+    # A rapid sequence of menu selections must let the previous device detach
+    # before the next helper attaches. Only worker threads take this lock.
+    _device = threading.Lock()
+
+    def __init__(self, receiver):
+        self.receiver = receiver
+        self.state = "missing"
+        self.error = ""
+        self._stop = threading.Event()
+        self._closed = False
+        self._wake = threading.Event()
+        self._frames = deque(maxlen=6)
+        self._generation = object()
+        self._writing_since = None
+        if available():
+            self.state = "starting"
+            receiver.listeners.add(self)
+            # Keep the unpacked PyInstaller files alive until detach finishes,
+            # without waiting for the child in a Tk event handler.
+            try:
+                threading.Thread(target=self._run, name="AirMic USB", daemon=False).start()
+            except RuntimeError as exc:
+                self.close()
+                self.state = "failed"
+                self.error = str(exc)
+
+    def put_nowait(self, block):
+        """Receiver listener. Never perform pipe I/O on the phone thread."""
+        generation = self._generation
+        if self.state != "ready" or self._stop.is_set() or self.receiver.controls.muted:
+            return
+        # A deque drops the oldest block on overflow. Keep the phone's start
+        # time so a quick reconnect from the same IP cannot replay old speech.
+        self._frames.append((generation, self.receiver.started, time.monotonic(), block))
+        self._wake.set()
+
+    def silence(self):
+        # Even a mute/unmute between two worker ticks must flush old samples.
+        self._generation = object()
+        self._frames.clear()
+        self._wake.set()
+
+    def close(self):
+        self._closed = True
+        self._stop_stream()
+
+    def _stop_stream(self):
+        self.receiver.listeners.discard(self)
+        self._stop.set()
+        self.silence()
+
+    def _write(self, stream, block):
+        self._writing_since = time.monotonic()
+        if stream.write(block) != len(block):
+            raise OSError("Incomplete PCM write")
+        self._writing_since = None
+
+    def _pump(self, child, done):
+        """Read the attach acknowledgement and stream post-filter PCM."""
+        try:
+            hello = child.stdout.readline(64)
+            command, _, value = hello.rstrip(b"\r\n").partition(b" ")
+            # The helper returns the USB/IP client's u8 device index, not its TCP port.
+            if (not hello.endswith(b"\n") or command != b"READY" or
+                    not value.isdigit() or int(value) > 255):
+                return
+            if self._stop.is_set():
+                return
+            generation = self._generation
+            session = None
+            self.state = "ready"
+            receiver = self.receiver
+            while not self._stop.is_set():
+                live = receiver.peer and not receiver.controls.muted and not receiver.closed
+                current = receiver.started if live else None
+                latest = self._generation
+                if generation is not latest or (session is not None and current != session):
+                    self._write(child.stdin, SILENCE)
+                generation = latest
+                session = current
+                try:
+                    token, started, received, block = self._frames.popleft()
+                except IndexError:
+                    # Check for a phone disconnect even with no incoming data.
+                    self._wake.wait(.010)
+                    self._wake.clear()
+                    continue
+                if (token is generation is self._generation and started == session == receiver.started
+                        and time.monotonic() - received < .1 and receiver.peer
+                        and not receiver.controls.muted and not self._stop.is_set()):
+                    self._write(child.stdin, block)
+            self._write(child.stdin, SILENCE)
+        except (OSError, ValueError):
+            # A closed pipe or helper exit is reported once by the supervisor.
+            pass
+        finally:
+            child.stdin.close()
+            done.set()
+
+    def _read_error(self, stream):
+        # Drain stderr independently so a noisy startup cannot fill the pipe.
+        # Only retain a short diagnostic for the user's Details button.
+        tail = b""
+        while chunk := stream.read(1024):
+            tail = (tail + chunk)[-2048:]
+        self.error = tail.decode("utf-8", errors="replace").strip()
+
+    def _run(self):
+        try:
+            with self._device:
+                if self._stop.is_set():
+                    return
+                with _spawn() as child:
+                    done = threading.Event()
+                    errors = threading.Thread(target=self._read_error, args=(child.stderr,), daemon=True)
+                    pump = threading.Thread(target=self._pump, args=(child, done), daemon=True)
+                    errors.start()
+                    pump.start()
+                    deadline = time.monotonic() + START_TIMEOUT
+                    while not self._stop.wait(.025):
+                        if done.is_set() or child.poll() is not None:
+                            break
+                        now = time.monotonic()
+                        writing = self._writing_since
+                        if self.state == "starting" and now >= deadline:
+                            break
+                        if writing is not None and now - writing > WRITE_TIMEOUT:
+                            break
+                    self._stop_stream()
+                    # Before READY the pump may be blocked reading stdout.
+                    # Closing stdin also cancels this incomplete attachment.
+                    if self.state == "starting":
+                        child.stdin.close()
+                    else:
+                        done.wait(.25)
+                    try:
+                        child.wait(timeout=DETACH_TIMEOUT)
+                    except subprocess.TimeoutExpired:
+                        child.terminate()
+                    pump.join(.5)
+                    errors.join(.5)
+        except OSError as exc:
+            self.error = str(exc)
+        finally:
+            self._stop_stream()
+            self.state = "closed" if self._closed else "failed"

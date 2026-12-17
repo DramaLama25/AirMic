@@ -1,38 +1,62 @@
-# Can we replace the virtual audio cable?
+# AirMic USB microphone for Windows
 
-**The current release still uses a cable for the Windows microphone picker.** If the receiving app accepts a live WAV URL, try the [local stream](USER-GUIDE.md#open-source-setup-for-obs-vlc-or-ffmpeg) first. Do not install experimental drivers to run AirMic.
+**Private hardware test, Windows 1.4-dev.** The USB route works on a Windows 11 x64 test PC. The public 1.3 download still uses a virtual cable for the Windows mic picker. If the destination accepts a live WAV URL, the [local stream](USER-GUIDE.md#open-source-setup-for-obs-vlc-or-ffmpeg) works without a virtual driver.
 
-## Why a working meter can still mean silence
+> The USB helper uses [pid.codes 1209:0002](https://pid.codes/1209/0002/), a shared test identifier. This VID/PID is not unique. It is for private testing only. Do not redistribute a device or helper binary using it. Obtain a suitable assigned identifier and check for collisions before distribution.
 
-The receiver has audio as soon as its meter moves. Discord and most games ask Windows for a recording device. Sending PCM to a normal playback device only plays it out loud. A virtual cable gives us a playback end to write to and a recording end the call app can read. A cable also creates another possible system playback destination. If Windows or an installer selects it, desktop sounds can enter your calls.
+## Using a prepared test PC
 
-The optional [VAC Lite](https://vac.muzychenko.net/en/download.htm) installer is proprietary and limited to private home use unrelated to income. That makes it unsuitable as the only option for an open-source project. It stays outside our distribution.
+1. Close any other copy of AirMic on the PC. Start **AirMic-USB-test.exe**. A build containing the helper also offers **AirMic USB mic** under **Audio output**. The private file name or the `--usb-mic` flag selects that route on launch. A normal build keeps the existing cable and stream-only behavior.
+2. On Android, scan the pairing QR inside AirMic and tap **Start microphone**. The phone still connects over your private network. No physical USB cable is needed. The 1.2 APK works unchanged.
+3. In Windows Sound or a call app's microphone picker, look for **Line (AirMic)**. It may have a number, such as **Line (2- AirMic)**. Keep the speaker output on the device you normally use. Only the USB capture device is added. Windows may automatically make it the default recording device.
+4. To stop the virtual device, choose another route or close the receiver. The Android Stop control stops the incoming audio. The Windows input stays open and sends silence while the USB route remains selected. If attachment fails, check the driver, close duplicate sessions and choose **Refresh**.
 
-## A recording-only route worth testing
+### Why the device is called Line
 
-1. Feed the receiver's **processed and muted** PCM to a local helper through a bounded queue. During a stall, emit silence and discard stale audio on reconnect. Keep the current cable and WAV paths available.
-2. Present one USB Audio Class 2 capture interface and zero playback interfaces with [usbip-audio](https://github.com/network-audio/usbip-audio/tree/58032ab0664ffec1d0c178f40a3a69359c21f597). Keep USB/IP strictly on loopback. The phone still uses AirMic's encrypted protocol.
-3. Attach only this device through [usbip-win2](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1). Windows supplies its [USB Audio 2.0 class driver](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/usb-2-0-audio-drivers). The aim is one recording endpoint called AirMic and no new speaker endpoint.
+A virtual cable gives AirMic a playback endpoint to write to and a recording endpoint a call app can read. A new cable playback endpoint can accidentally collect other system sounds. This alternative exports just a recording interface.
 
-This route needs a third-party USB/IP driver and administrator approval for installation. It avoids maintaining our own kernel driver and its [signing process](https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/driver-signing-offerings). A signed installer and a Windows-trusted driver catalog are separate checks. Keep Secure Boot, memory integrity and driver signature enforcement enabled.
+On the test PC a USB microphone terminal produced a correct exclusive recording but nearly silent test tones in Windows shared mode. The device had Windows voice processing enabled. AirMic now declares an ordinary USB Audio Class 2 **line input** terminal (0x0603), appropriate for its already processed feed. Both shared clients then received the mono signal without changing other devices or global enhancements.
 
-## What we have verified
+## What runs locally
 
-- The pinned upstream library passed 16 unit and 5 protocol tests locally. Those tests exercise software, without a Windows device attached.
-- [Our experiment](../experiments/usb-mic/tests/capture.rs) creates a mono, 48 kHz, capture-only device **in memory**. Two 5 ms requests return 80 USB microframes. All 480 signed 16-bit samples, including both extremes and silence, survived alignment into 32-bit slots. No driver, server, network connection or microphone is used by the test itself.
-- The x64 installer from the linked usbip-win2 release matched SHA-256 `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a` and passed Windows Authenticode verification. We did not run it or verify installation of the kernel components.
+- [usb_mic.py](../pc/usb_mic.py) queues post-filter mono PCM16 in 10 ms blocks. A worker feeds an anonymous child pipe so a stalled helper cannot block the phone or WAV output. Mute and disconnect invalidate queued speech. The PC never falls back to playing sound through a speaker on USB failure.
+- The [Rust helper](../experiments/usb-mic/src/main.rs) maps PCM16 into 32-bit slots with 24 significant bits at 48 kHz. A bounded buffer handles jitter and inserts silence during starvation. [usbip-audio](https://github.com/network-audio/usbip-audio/tree/58032ab0664ffec1d0c178f40a3a69359c21f597) serves a capture-only device on a temporary 127.0.0.1 port.
+- The [connection guard](../experiments/usb-mic/src/guard.rs) requires the only connected client during enumeration to be Windows System. It accepts capture requests only from that connection’s request thread. This depends on the pinned library’s threading model. Audit it again before changing dependencies. This check is not a complete security boundary against local administrators or denial of service.
+- The [usbip-win2 client](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) attaches once, without persistence. Windows loads [usbaudio2.sys](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/usb-2-0-audio-drivers). Applications with Windows recording access can use that input. The USB/IP listener is local to this PC. Only the phone's authenticated AirMic protocol crosses the LAN.
+- Closing the pipe stops the helper and removes its export. It never issues a global detach or detaches a potentially reused port. The installed USB/IP driver remains available to other applications.
 
-To repeat the format test, install Rust 1.88+ with Cargo and a working linker. From the project root run the following command. Cargo fetches the pinned dependency on the first run. This optional experiment is excluded from both applications.
+## Reproduce the private test
+
+Use an isolated Windows 11 x64 test machine where possible. Record all default devices and create a restore point first. The installation requires administrator approval. **USB 3.0 root hubs restart during setup**, so finish disk transfers and pause work involving USB peripherals. See the [upstream instructions](https://github.com/vadimgrn/usbip-win2/tree/v.0.9.8.1#install-usbip). Keep Secure Boot, memory integrity and signature enforcement enabled.
+
+Use the official x64 0.9.8.1 installer, with just main files and the client. Verify its Windows signature and release SHA-256 `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`. Verify the installed USBip host controller and driver signatures. Complete a restart if Windows requests one. Never install a test certificate or use a driver testing mode. Do not replace an existing USB/IP installation without reviewing its other users.
+
+Start with [BUILD.md](../BUILD.md), including the matching Android APK and Python dependencies. Use Rust 1.88+ with the Windows x64 MSVC toolchain. Run the following in the same PowerShell session from the repository root. Cargo fetches dependencies on the first run.
 
 ~~~powershell
-cargo test --locked --manifest-path experiments/usb-mic/Cargo.toml
+$manifest = 'experiments/usb-mic/Cargo.toml'
+cargo test --locked --manifest-path $manifest
+cargo build --release --locked --manifest-path $manifest
+$helper = (Resolve-Path .\experiments\usb-mic\target\release\airmic-usb.exe).Path
+.\pc\build.ps1 -Python $python -Apk $apk -UsbHelper $helper
+& $python .\pc\test_usb_mic.py
 ~~~
 
-## Before offering this to users
+If you use a custom Cargo target directory, point `$helper` at that directory's release binary. The software tests do not create a Windows device. The separate opt-in hardware test below briefly adds the device and sends synthetic tones. Close all other AirMic sessions first. The new input may become the Windows default, so close calls and other recording programs.
 
-- On a disposable Windows 11 system, verify the package, catalog, device identity and license terms. Use appropriate USB identifiers. Test installation, reboot, upgrade, removal and coexistence with other USB/IP clients. Never take over another application's device.
-- Check privacy and local access. Loopback alone does not authenticate another process on a shared PC. Restrict access to the intended client, and ensure recording stops promptly on disconnect, mute, crash and sign-out.
-- Confirm Windows opens mono capture in shared mode. Test the microphone picker, recordings, simultaneous clients and an actual call. Compare latency, clock drift, underruns, echo and reconnects against the cable.
-- Confirm the original default playback and recording devices remain unchanged. Test a physical PC with security features enabled before making a compatibility claim.
+~~~powershell
+& $python .\pc\test_usb_hardware.py $helper
+& .\pc\dist\AirMic.exe --usb-mic
+~~~
 
-The in-memory result answers the format question. Reliable Windows enumeration and day-to-day call quality remain open.
+The hardware test reads only the new AirMic WASAPI input. It checks frequency content, gain, mute, resume, digital silence, disconnect and removal. It attempts two simultaneous recording clients. Check for an explicit second-client skip in the log. No recorded audio is written to disk.
+
+## Results and limitations
+
+On Windows 11 build 28000, both USB/IP driver binaries and catalogs passed Windows signature checks. With Secure Boot and memory integrity still enabled, Windows loaded its USB audio class driver and exposed one 48 kHz mono input and no new playback endpoint. Two independent shared WASAPI clients recorded 1 kHz and 1.5 kHz tones and returned silence on mute and disconnect. Closing the helper removed the endpoint. The packaged app also passed two synthetic speech sessions through its real QR pairing, pinned TLS, default filters and Windows shared capture.
+
+These are results from one PC before a requested restart. A physical phone over Wi-Fi, long calls, suspend/resume, post-restart behavior, different Windows builds, rare driver failures and coexistence with other USB/IP software still need testing. Do not interpret the local speech timing as real phone latency.
+
+## Rollback
+
+Close the test receiver. Reopen the regular AirMic receiver and select your existing virtual cable in both AirMic and the destination app. Check the Windows recording defaults. The original cable can stay installed throughout. To remove the USB/IP software completely, first ensure no other program relies on it. Use Windows **Settings → Apps → Installed apps → USBip** and the vendor's uninstaller. Allow time for USB devices to reconnect and restart Windows when convenient if requested. Never delete driver files manually.

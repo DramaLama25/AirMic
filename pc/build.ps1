@@ -1,6 +1,18 @@
 # Start from a clean Python 3.12 virtual environment with requirements.txt installed.
-param([string]$Python = 'python', [string]$Apk = "$PSScriptRoot\AirMic.apk")
+param(
+    [string]$Python = 'python',
+    [string]$Apk = "$PSScriptRoot\AirMic.apk",
+    [string]$UsbHelper = ''
+)
 $ErrorActionPreference = 'Stop'
+$usbArgs = @()
+if ($UsbHelper) {
+    $helper = Get-Item -LiteralPath $UsbHelper
+    if ($helper.PSIsContainer -or $helper.Name -ne 'airmic-usb.exe') {
+        throw 'Pass -UsbHelper with the path to the built airmic-usb.exe.'
+    }
+    $usbArgs = @('--add-binary', "$($helper.FullName):.")
+}
 Push-Location $PSScriptRoot
 try {
     if (!(Test-Path -LiteralPath $Apk)) { throw 'Build Android first, then pass -Apk with its absolute path.' }
@@ -24,7 +36,7 @@ try {
     }
     & $Python icon.py
     if ($LASTEXITCODE) { throw 'Could not create icons' }
-    & $Python -m PyInstaller --noconfirm --clean --windowed --onefile --name AirMic --icon AirMic.ico --collect-data customtkinter --additional-hooks-dir hooks --add-data 'logo.png:.' --add-data 'AirMic.ico:.' --add-data 'AirMic.apk:.' --add-data 'licenses:licenses' --add-binary 'rnnoise.dll:.' app.py
+    & $Python -m PyInstaller --noconfirm --clean --windowed --onefile --name AirMic --icon AirMic.ico --collect-data customtkinter --additional-hooks-dir hooks --add-data 'logo.png:.' --add-data 'AirMic.ico:.' --add-data 'AirMic.apk:.' --add-data 'licenses:licenses' --add-binary 'rnnoise.dll:.' @usbArgs app.py
     if ($LASTEXITCODE) { throw 'Windows build failed' }
     Get-FileHash dist\AirMic.exe
 } finally {
