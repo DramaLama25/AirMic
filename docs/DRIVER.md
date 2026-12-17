@@ -55,7 +55,9 @@ The hardware test reads only the new AirMic WASAPI input. It checks frequency co
 
 On Windows 11 build 28000, both USB/IP driver binaries and catalogs passed Windows signature checks. With Secure Boot and memory integrity still enabled, Windows loaded its USB audio class driver and exposed one 48 kHz mono input and no new playback endpoint. Two independent shared WASAPI clients recorded 1 kHz and 1.5 kHz tones and returned silence on mute and disconnect. Closing the helper removed the endpoint. The packaged app also passed two synthetic speech sessions through its real QR pairing, pinned TLS, default filters and Windows shared capture.
 
-These are results from one PC before a requested restart. A physical phone over Wi-Fi, long calls, suspend/resume, post-restart behavior, different Windows builds, rare driver failures and coexistence with other USB/IP software still need testing. Do not interpret the local speech timing as real phone latency.
+**First phone test.** An Android phone connected to the 1.4-dev receiver over Wi-Fi. The tester reported that the microphone appeared to work. Windows selected **Line (2- AirMic)** as the default microphone. The existing virtual cable stayed installed. This initial check took place on one PC before the restart requested by the installer.
+
+**Still to verify.** Check intelligibility in a real call, Wi-Fi latency, long sessions, suspend and resume, and reconnection after a Windows restart. Other Windows builds, recovery from driver failures and simultaneous use with other USB/IP software also need testing. The synthetic speech runs used a local sender and cannot measure phone-to-PC latency.
 
 ## Rollback
 
