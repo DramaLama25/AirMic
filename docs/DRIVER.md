@@ -1,6 +1,6 @@
 # AirMic USB microphone for Windows
 
-**Private hardware test, Windows 1.4-dev.** The USB route works on a Windows 11 x64 test PC. The public 1.3 download still uses a virtual cable for the Windows mic picker. If the destination accepts a live WAV URL, the [local stream](USER-GUIDE.md#open-source-setup-for-obs-vlc-or-ffmpeg) works without a virtual driver.
+**Private hardware test, Windows 1.4-dev.** The USB route passed synthetic audio tests on one Windows 11 x64 PC. A live phone test through that specific input is still pending. The public 1.3 download still uses a virtual cable for the Windows mic picker. If the destination accepts a live WAV URL, the [local stream](USER-GUIDE.md#open-source-setup-for-obs-vlc-or-ffmpeg) works without a virtual driver.
 
 > The USB helper uses [pid.codes 1209:0002](https://pid.codes/1209/0002/), a shared test identifier. This VID/PID is not unique. It is for private testing only. Do not redistribute a device or helper binary using it. Obtain a suitable assigned identifier and check for collisions before distribution.
 
@@ -10,6 +10,12 @@
 2. On Android, scan the pairing QR inside AirMic and tap **Start microphone**. The phone still connects over your private network. No physical USB cable is needed. The 1.2 APK works unchanged.
 3. In Windows Sound or a call app's microphone picker, look for **Line (AirMic)**. It may have a number, such as **Line (2- AirMic)**. Keep the speaker output on the device you normally use. Only the USB capture device is added. Windows may automatically make it the default recording device.
 4. To stop the virtual device, choose another route or close the receiver. The Android Stop control stops the incoming audio. The Windows input stays open and sends silence while the USB route remains selected. If attachment fails, check the driver, close duplicate sessions and choose **Refresh**.
+
+### Verify the phone signal
+
+With **AirMic USB mic** selected, open **Settings → System → Sound → Input** and select **Line (AirMic)** or its numbered equivalent. Speak into the phone and watch that specific input meter. Mute the phone and keep speaking. The meter should go quiet and respond again after you unmute. Repeat with the same input selected by name in your call app. Check that the selected input stays present throughout the test.
+
+The phone can stay connected while you change outputs. If the USB input disappears, recheck **Audio output** in AirMic. Selecting **Line 1 (Virtual Audio Cable)** sends audio through the existing cable and removes the USB input. If **AirMic USB mic** is still selected, check the status in AirMic and click **Refresh** to retry.
 
 ### Why the device is called Line
 
@@ -55,9 +61,9 @@ The hardware test reads only the new AirMic WASAPI input. It checks frequency co
 
 On Windows 11 build 28000, both USB/IP driver binaries and catalogs passed Windows signature checks. With Secure Boot and memory integrity still enabled, Windows loaded its USB audio class driver and exposed one 48 kHz mono input and no new playback endpoint. Two independent shared WASAPI clients recorded 1 kHz and 1.5 kHz tones and returned silence on mute and disconnect. Closing the helper removed the endpoint. The packaged app also passed two synthetic speech sessions through its real QR pairing, pinned TLS, default filters and Windows shared capture.
 
-**First phone test.** An Android phone connected to the 1.4-dev receiver over Wi-Fi. The tester reported that the microphone appeared to work. Windows selected **Line (2- AirMic)** as the default microphone. The existing virtual cable stayed installed. This initial check took place on one PC before the restart requested by the installer.
+**First phone test.** An Android phone connected to the 1.4-dev receiver over Wi-Fi. Windows initially selected **Line (2- AirMic)** as its default microphone. That input disappeared about ten seconds after the phone connected. A later check showed AirMic sending audio to **Line 1 (Virtual Audio Cable)**. We could not confirm which input carried the voice during the initial check. All tests took place before the restart requested by the installer.
 
-**Still to verify.** Check intelligibility in a real call, Wi-Fi latency, long sessions, suspend and resume, and reconnection after a Windows restart. Other Windows builds, recovery from driver failures and simultaneous use with other USB/IP software also need testing. The synthetic speech runs used a local sender and cannot measure phone-to-PC latency.
+**Still to verify.** [Verify the phone signal](#verify-the-phone-signal) on the USB input. Check intelligibility in a real call, Wi-Fi latency, long sessions, suspend and resume, and reconnection after a Windows restart. Other Windows builds, recovery from driver failures and simultaneous use with other USB/IP software also need testing. The synthetic speech runs used a local sender and cannot measure phone-to-PC latency.
 
 ## Rollback
 

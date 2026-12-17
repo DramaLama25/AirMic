@@ -44,7 +44,7 @@ Match the two selections below. Keep the call app’s **speaker** on your usual 
 
 On a prepared PC, skip the VAC installer. Open the receiver before the call app so Windows has time to add the input. The USB device exists on the PC. Keep using the Android 1.2 app over Wi-Fi.
 
-Windows can make AirMic the default microphone. If the call app still uses Line 1, select the input containing **AirMic** directly. If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
+Windows can make AirMic the default microphone. If the call app still uses Line 1, select the input containing **AirMic** directly. [Check that input while muting and unmuting the phone](DRIVER.md#verify-the-phone-signal). If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
 
 **Stop** on the phone releases the phone mic and leaves the Windows input silent. Closing the receiver or changing routes removes the input. After reopening AirMic, scan its new pairing code and recheck the call app’s microphone selection. See [driver setup and rollback](DRIVER.md).
 
