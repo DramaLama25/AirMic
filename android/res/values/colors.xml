@@ -1,0 +1,13 @@
+<resources>
+    <color name="background">#F1F6FA</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#112334</color>
+    <color name="secondary_text">#465D70</color>
+    <color name="accent">#006951</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="warning">#914700</color>
+    <color name="stop_text">#AC2733</color>
+    <color name="idle_meter">#73899A</color>
+    <!-- Android 8.0 has light navigation icons. Keep their background dark. -->
+    <color name="navigation_bar">#0C1422</color>
+</resources>

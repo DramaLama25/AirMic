@@ -1,0 +1,20 @@
+"""CustomTkinter colors, ordered (light, dark) for the Windows app theme."""
+
+BACKGROUND = ("#EDF3F9", "#0C121E")
+PANEL = ("#FFFFFF", "#151F30")
+FIELD = ("#DEE8F2", "#243249")
+HOVER = ("#CADBEA", "#344862")
+TEXT = ("#142238", "#F2F6FC")
+SUBTLE = ("#485D76", "#ADBBD0")
+ACCENT = ("#006B55", "#61E5BC")
+ACCENT_HOVER = ("#005442", "#88F6D6")
+ON_ACCENT = ("#FFFFFF", "#0C121E")
+
+SWITCH_OFF = ("#697B91", "#7C8DA5")
+SWITCH_HOVER = ("#EBFFF9", "#16263C")
+DISABLED = ("#7B8DA5", "#60748E")
+MUTED = ("#A12942", "#FFA7A9")
+MUTE_BUTTON = ("#A12942", "#A3364A")
+MUTE_HOVER = ("#881C36", "#AC384F")
+ON_MUTE = "#FFFFFF"
+CLIPPING = ("#B93422", "#FF937D")

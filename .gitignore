@@ -1,0 +1,45 @@
+# Signing and local secrets
+airmic-private/
+AirMic-dev-signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.key
+*.pem
+password.txt
+.env
+.env.*
+
+# Dependencies, SDKs and local tests
+.venv/
+env/
+android/deps/
+jdk/
+platform/
+build/
+target/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+*.wav
+*.pcm
+
+# Release products
+*.apk
+*.aab
+*.idsig
+*.exe
+*.dll
+*.zip
+*.whl
+*.spec
+dist/
+pc/AirMic.ico
+pc/logo.png
+outputs/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,9 @@
+[package]
+name = "airmic-usb-format-check"
+version = "0.1.0"
+license = "MIT"
+edition = "2021"
+publish = false
+
+[dev-dependencies]
+usbip-audio = { git = "https://github.com/network-audio/usbip-audio", rev = "58032ab0664ffec1d0c178f40a3a69359c21f597" }

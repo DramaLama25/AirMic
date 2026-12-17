@@ -1,0 +1,11 @@
+<resources>
+    <color name="background">#0C1422</color>
+    <color name="surface">#182638</color>
+    <color name="text">#F4F8FF</color>
+    <color name="secondary_text">#ADC0D6</color>
+    <color name="accent">#61E5BC</color>
+    <color name="on_accent">#0C1422</color>
+    <color name="warning">#FFC889</color>
+    <color name="stop_text">#FFA7A7</color>
+    <color name="idle_meter">#738CA6</color>
+</resources>

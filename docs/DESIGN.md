@@ -1,0 +1,26 @@
+# Following one audio block
+
+1. **Android** — [MicInput](../android/src/MicInput.java) chooses the recorder and route. [MicGain](../android/src/MicGain.java) levels the signal and limits peaks. [StreamService](../android/src/StreamService.java) keeps capture in a foreground service while the screen is locked. The phone meter measures the signal before Windows filters.
+2. **Pairing** — [Scanner](../android/src/Scanner.java) decodes camera frames locally. [Pairing](../android/src/Pairing.java) accepts a private IPv4 address, checks the certificate fingerprint and authenticates. [Receiver](../pc/receiver.py) admits one live phone. Switching receiver interfaces or reopening the receiver rotates the pairing material.
+3. **Windows filters** — [audio.py](../pc/audio.py) runs optional [echo cancellation](../pc/echo.py) before low cut, RNNoise, gate and gain. This gives the echo canceller a consistent signal. A digital mute resets the denoiser and gate so previous speech cannot bleed into a silent block.
+4. **Outputs** — The receiver sends processed blocks to a PortAudio output and any local WAV clients. To limit delay, the playback buffer drops stale audio when full. A slow WAV listener has its own bounded queue. After an underrun the stream emits silence while rebuilding a short reserve. The PC meter alone cannot prove that a call app has selected or opened the cable.
+
+## On the wire
+
+The pairing QR contains `AirMic1|address|port|fingerprint|token`. The fingerprint is the SHA-256 of the current certificate. The token is 16 random bytes represented as 32 hexadecimal characters. Never put a real code, QR screenshot or access URL into a bug report.
+
+The phone connects over TCP (normally 48765) using TLS 1.2 or newer. After checking the certificate it sends the ASCII token and a newline. A single response byte indicates acceptance (`Y`), a bad token (`N`) or a busy receiver (`B`). The phone then sends consecutive blocks of 480 signed 16-bit little-endian samples. Each block is 960 bytes of 48 kHz mono PCM, or 10 ms. Reads can split blocks. Audio is uncompressed, about 96 kB/s before network overhead. Keep all wire values independent of display language.
+
+## Privacy and trust boundaries
+
+| Activity | Data and lifetime |
+| --- | --- |
+| Pairing and capture | Camera frames stay on the phone. The PC loads a newly generated TLS identity using a temporary file. The phone streams to the address in the code. No recordings or account are required. Anyone with the current pairing code on the permitted subnet can attempt to use the receiver. |
+| Mute and stop | Phone mute sends silence while capture continues. PC mute silences output after audio reaches the PC. Stop on Android releases capture. Close the receiver to end the session and invalidate the code. |
+| Echo cancellation | While enabled and connected, Windows loopback reads the selected playback mix, potentially including other apps. It uses short in-memory buffers. PC mute pauses processing. Phone mute leaves the playback reference active. |
+| Local WAV | Copying the URL starts a loopback-only HTTP service on a random port. Apps on this PC with the URL can listen, including across phone reconnects. Remember that clipboard software can retain URLs. Restart the receiver to invalidate one. |
+| APK transfer | The optional temporary HTTP listener on TCP 48766 serves the APK on the selected network. The file transfer is unencrypted and independent of the pinned audio session. Use USB for installation on untrusted networks. |
+| Driver setup | If you approve setup and a local archive is absent, Windows downloads a specific ZIP from the VAC vendor over HTTPS. The app checks its hash before starting the separate installer. The vendor can see the download request. |
+| Preferences | Android saves mic settings locally, including the selected device name. A manual Windows language choice is stored under the current user's local application data. |
+
+Use only a trusted LAN. Allow the receiver on the Windows private firewall profile. Do not expose the listeners through your router. Treat connecting apps and audio drivers as separate software with their own recording and privacy controls.
