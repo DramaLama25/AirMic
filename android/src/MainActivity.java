@@ -459,6 +459,43 @@ public final class MainActivity extends Activity {
                 .setMessage(R.string.external_help).setPositiveButton(R.string.ok, null).show();
     }
 
+    private RadioGroup depthPicker(LinearLayout body) {
+        TextView heading = text(body, getString(R.string.stream_depth), 15, textColor, 14, true);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        RadioGroup group = new RadioGroup(this);
+        // Keep the entire name readable on narrow displays and at large text sizes.
+        android.content.res.Configuration config = getResources().getConfiguration();
+        boolean stack = config.screenWidthDp < 395 * config.fontScale;
+        group.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        group.setBackground(shape(surface, 16));
+        group.setPadding(dp(6), dp(3), dp(6), dp(3));
+        for (int bits : new int[]{16, 24, 32}) {
+            RadioButton radio = new RadioButton(this);
+            radio.setId(View.generateViewId());
+            radio.setTag(bits);
+            radio.setText(bits == 32 ? "Float32" : "PCM" + bits);
+            radio.setTextColor(textColor);
+            radio.setTextSize(14);
+            radio.setMinHeight(dp(48));
+            group.addView(radio, new RadioGroup.LayoutParams(stack ? -1 : 0, -2, stack ? 0 : 1));
+            if (bits == MicSettings.streamBits) group.check(radio.getId());
+        }
+        group.setOnCheckedChangeListener((picker, id) -> {
+            if (id == View.NO_ID) return;
+            MicSettings.setDepth(this, (Integer)picker.findViewById(id).getTag());
+            micSummary.setText(MicSettings.active.summary(this));
+        });
+        add(body, group, -1, -2, 6);
+        text(body, getString(R.string.stream_depth_help), 13, secondaryText, 6, false);
+        return group;
+    }
+
+    private void enableDepth(RadioGroup group, boolean enabled) {
+        for (int i = 0; i < group.getChildCount(); i++)
+            group.getChildAt(i).setEnabled(enabled);
+        group.setAlpha(enabled ? 1f : .55f);
+    }
+
     private void showSettings() {
         closeNearby();
         ScrollView scroll = new ScrollView(this);
@@ -576,6 +613,10 @@ public final class MainActivity extends Activity {
         });
         wireless = toggle(R.string.opus_mode);
         wireless.setChecked(MicSettings.wireless(this));
+        add(body, wireless, -1, -2, 12);
+        text(body, getString(R.string.opus_help), 13, secondaryText, 0, false);
+        RadioGroup depth = depthPicker(body);
+        enableDepth(depth, !wireless.isChecked());
         wireless.setOnCheckedChangeListener((control, checked) -> {
             // A session can begin between a button click and the next UI refresh.
             if (StreamService.current != null) {
@@ -583,10 +624,9 @@ public final class MainActivity extends Activity {
                 return;
             }
             MicSettings.setWireless(this, checked);
+            enableDepth(depth, !checked);
             micSummary.setText(MicSettings.active.summary(this));
         });
-        add(body, wireless, -1, -2, 12);
-        text(body, getString(R.string.opus_help), 13, secondaryText, 0, false);
         updateLevels(StreamService.current);
         Switch screen = toggle(R.string.keep_screen);
         screen.setChecked(keepScreenOn);

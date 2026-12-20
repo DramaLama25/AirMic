@@ -70,7 +70,7 @@
     <string name="input_error">منتخب مائیک دستیاب نہیں۔ اسے دوبارہ جوڑیں یا ”مائیک کی سیٹنگز“ میں کوئی اور ان پٹ منتخب کریں۔</string>
     <string name="mic_error">مائیک دستیاب نہیں۔ مائیک استعمال کرنے کی اجازت دیں اور ریکارڈنگ کرنے والی دوسری ایپس بند کر دیں۔</string>
     <string name="busy">ایک اور فون پہلے سے جڑا ہوا ہے۔ اس پر مائیک بند کر کے دوبارہ کوشش کریں۔</string>
-    <string name="rejected">کمپیوٹر نے کنکشن کی درخواست مسترد کر دی۔ اس وقت اسکرین پر موجود پیئرنگ کا QR کوڈ اسکین کریں۔</string>
+    <string name="rejected">کمپیوٹر نے کنکشن کی درخواست مسترد کر دی۔ فون اور کمپیوٹر دونوں پر Studio اپ ڈیٹ کریں، پھر کمپیوٹر کی اسکرین پر موجود پیئرنگ کا QR کوڈ اسکین کریں۔</string>
     <string name="unprocessed">بغیر پراسیسنگ کے</string>
     <string name="speech_input">اسپیچ ان پٹ</string>
     <string name="standard_input">اسٹینڈرڈ ان پٹ</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">\u2068%1$s\u2069 (متبادل)</string>
     <string name="wide">دور سے بھی آواز لیتا ہے</string>
     <string name="app_stereo">ایپ کا ان پٹ · سٹیریو · %1$s</string>
+    <string name="stereo_checking">سٹیریو کی جانچ جاری ہے · %1$s</string>
+    <string name="duplicate_mono">مونو · دونوں چینل یکساں ہیں · %1$s</string>
     <string name="app_mono">ایپ کا ان پٹ · دونوں چینلوں پر مونو · %1$s</string>
     <string name="find_pc">کمپیوٹر تلاش کریں</string>
     <string name="usb_setup">USB سیٹ اپ کریں</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">کمپیوٹر پر یہی آئی ڈی دیکھ کر وہاں دکھایا گیا 8 ہندسوں کا پن درج کریں۔</string>
     <string name="pin_error">کنکشن نہیں بن سکا۔ آئی ڈی اور پن چیک کر کے دوبارہ تلاش کریں۔</string>
     <string name="mono_input">مونو ان پٹ</string>
-    <string name="mono_help">مونو میں دونوں چینلوں پر ایک ہی آواز آتی ہے۔ اگر اسٹیریو دستیاب ہو تو اسے استعمال کرنے کے لیے یہ آپشن بند رکھیں۔</string>
+    <string name="mono_help">یہ آپشن بند ہو تو Studio ہر مائیک پر سٹیریو کی جانچ کرتا ہے۔ اگر دونوں چینلوں کی آواز ایک جیسی ہو تو دونوں پر وہی مونو آڈیو بھیجتا ہے۔ ہمیشہ مونو استعمال کرنے کے لیے یہ آپشن آن کریں۔</string>
+    <string name="stream_depth">اسٹریم کی بِٹ ڈیپتھ</string>
+    <string name="stream_depth_help">یہ سیٹنگ صرف غیر کمپریس شدہ آڈیو کے لیے ہے۔ بِٹ ڈیپتھ کم کرنے سے کم ڈیٹا استعمال ہوتا ہے۔ Opus کا بِٹ ریٹ مقرر ہے۔ فون کسی اور بِٹ ڈیپتھ پر ریکارڈ کر سکتا ہے۔</string>
     <string name="opus_mode">وائی فائی پر کم ڈیٹا استعمال کریں (Opus)</string>
     <string name="opus_help">Opus آڈیو کو کمپریس کرتا ہے۔ آڈیو بغیر کمپریشن کے بھیجنے کے لیے یہ آپشن بند رکھیں۔ سیٹنگ بدلنے سے پہلے مائیک بند کریں۔</string>
     <string name="opus_unavailable">Opus کے ذریعے کنکشن نہیں بن سکا۔ کمپیوٹر پر ایپ اور فائر وال چیک کریں یا مائیک کی سیٹنگز میں Opus بند کریں۔</string>

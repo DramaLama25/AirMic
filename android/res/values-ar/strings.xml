@@ -70,7 +70,7 @@
     <string name="input_error">الميكروفون المحدّد غير متاح. أعِد توصيله أو اختر إدخالًا آخر من «إعدادات الميكروفون».</string>
     <string name="mic_error">الميكروفون غير متاح. اسمح باستخدامه وأغلق تطبيقات التسجيل الأخرى.</string>
     <string name="busy">هناك هاتف آخر متصل بالكمبيوتر. أوقف الميكروفون على ذلك الهاتف ثم حاول مرة أخرى.</string>
-    <string name="rejected">رفض الكمبيوتر الاتصال. امسح رمز QR للاقتران المعروض حاليًا.</string>
+    <string name="rejected">رفض الكمبيوتر الاتصال. حدّث Studio على الهاتف والكمبيوتر، ثم امسح رمز QR للاقتران الظاهر على شاشة الكمبيوتر.</string>
     <string name="unprocessed">من دون معالجة</string>
     <string name="speech_input">إدخال الكلام</string>
     <string name="standard_input">إدخال قياسي</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">\u2068%1$s\u2069 (بديل)</string>
     <string name="wide">التقاط واسع النطاق</string>
     <string name="app_stereo">دخل التطبيق · ستيريو · %1$s</string>
+    <string name="stereo_checking">جارٍ التحقق من صوت الستيريو · %1$s</string>
+    <string name="duplicate_mono">صوت أحادي · القناتان متطابقتان · %1$s</string>
     <string name="app_mono">دخل التطبيق · صوت أحادي في القناتين · %1$s</string>
     <string name="find_pc">البحث عن الكمبيوتر</string>
     <string name="usb_setup">إعداد اتصال USB</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">تأكد من تطابق المعرّف مع ما يظهر على الكمبيوتر، ثم أدخل الرمز المكوّن من 8 أرقام.</string>
     <string name="pin_error">تعذّر الإقران. تحقّق من المعرّف والرمز ثم أعد البحث.</string>
     <string name="mono_input">إدخال صوت أحادي</string>
-    <string name="mono_help">في الوضع الأحادي تسمع الصوت نفسه في القناتين. أوقف هذا الخيار لاستخدام صوت ستيريو عند توفره.</string>
+    <string name="mono_help">عند إيقاف هذا الخيار، يتحقّق Studio تلقائيًا من دعم كل ميكروفون لصوت ستيريو. إذا تطابقت القناتان، يرسل الصوت الأحادي نفسه عبرهما. فعّل هذا الخيار لاستخدام الصوت الأحادي دائمًا.</string>
+    <string name="stream_depth">عمق البت للبث</string>
+    <string name="stream_depth_help">للصوت غير المضغوط فقط. كلما قلّ عمق البت، انخفض استهلاك البيانات. يستخدم Opus معدّل بت ثابتًا. قد يسجّل الهاتف بعمق بت مختلف.</string>
     <string name="opus_mode">تقليل استهلاك بيانات Wi-Fi ‏(Opus)</string>
     <string name="opus_help">يضغط Opus الصوت. اترك هذا الخيار معطّلًا لإرسال الصوت من دون ضغط. أوقف الميكروفون قبل تغيير الإعداد.</string>
     <string name="opus_unavailable">تعذّر الاتصال باستخدام Opus. تحقّق من التطبيق على الكمبيوتر ومن جدار الحماية، أو أوقف Opus في إعدادات الميكروفون.</string>

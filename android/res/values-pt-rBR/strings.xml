@@ -70,7 +70,7 @@
     <string name="input_error">O microfone escolhido está indisponível. Reconecte-o ou escolha outra entrada em Configurações do microfone.</string>
     <string name="mic_error">Microfone indisponível. Permita o acesso ao microfone e feche os outros apps de gravação.</string>
     <string name="busy">Outro celular já está conectado. Pare a transmissão nele e tente de novo.</string>
-    <string name="rejected">O PC recusou a conexão. Leia o QR de pareamento atual.</string>
+    <string name="rejected">O PC recusou a conexão. Atualize o Studio no celular e no PC. Depois, leia o QR code de pareamento que aparece na tela do PC.</string>
     <string name="unprocessed">Sem processamento</string>
     <string name="speech_input">Entrada de voz</string>
     <string name="standard_input">Entrada padrão</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (alternativa)</string>
     <string name="wide">Captação ampla</string>
     <string name="app_stereo">Entrada do app · Estéreo · %1$s</string>
+    <string name="stereo_checking">Verificando estéreo · %1$s</string>
+    <string name="duplicate_mono">Mono · canais idênticos · %1$s</string>
     <string name="app_mono">Entrada do app · Mono nos dois canais · %1$s</string>
     <string name="find_pc">Procurar PC</string>
     <string name="usb_setup">Configurar USB</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">Confira se o identificador é o mesmo do PC e digite o PIN de 8 dígitos.</string>
     <string name="pin_error">Não foi possível parear. Confira o identificador e o PIN e tente de novo.</string>
     <string name="mono_input">Entrada mono</string>
-    <string name="mono_help">Em mono, o som é igual nos dois canais. Desative esta opção para usar estéreo quando disponível.</string>
+    <string name="mono_help">Com esta opção desativada, o Studio verifica se cada microfone capta em estéreo. Se os canais forem idênticos, envia o mesmo áudio mono nos dois. Ative esta opção para usar sempre o modo mono.</string>
+    <string name="stream_depth">Profundidade de bits da transmissão</string>
+    <string name="stream_depth_help">Só para áudio sem compressão. Quanto menor a profundidade de bits, menor o consumo de dados. O Opus usa uma taxa de bits fixa. O celular pode gravar com outra profundidade de bits.</string>
     <string name="opus_mode">Usar menos dados no Wi-Fi (Opus)</string>
     <string name="opus_help">O Opus comprime o áudio. Deixe esta opção desativada para transmitir sem compressão. Pare o microfone antes de alterar a configuração.</string>
     <string name="opus_unavailable">Falha na conexão com Opus. Confira o app no PC e o firewall ou desative o Opus nas configurações do microfone.</string>

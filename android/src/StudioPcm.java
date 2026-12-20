@@ -13,6 +13,9 @@ import java.util.TimerTask;
 final class StudioPcm {
     static final int FRAMES = 480;  // 10 ms at 48 kHz, each frame is L then R.
     static final int PACKET_BYTES = FRAMES * 2 * Float.BYTES;
+    static final int CHECKING = 0, MONO = 1, STEREO = 2;
+    private static final int DUPLICATE_BLOCKS = 20;  // 200 ms of active audio.
+    private static final double ACTIVE_ENERGY = FRAMES * .0005 * .0005;  // -66 dBFS RMS.
     enum Format {
         STEREO_FLOAT(48000, 2, true), STEREO_16(48000, 2, false),
         MONO_FLOAT(48000, 1, true), MONO_16(48000, 1, false),
@@ -116,10 +119,64 @@ final class StudioPcm {
     private boolean routeReady = true;
     private float lastSco;
     private boolean haveSco;
+    private int routeId = -1, channels, evidence, duplicateBlocks;
+    private boolean mixedRoute;
 
     StudioPcm(Format format) {
         this.format = format;
         pcm16 = format.floating ? null : new short[format.samples];
+        channels = format.channels == 1 ? MONO : CHECKING;
+    }
+
+    // The Android default route can change while the AudioRecord stays open.
+    // A block straddling two inputs cannot describe either one reliably.
+    boolean setRoute(int id) {
+        if (routeId == id) return false;
+        routeId = id;
+        mixedRoute = filled != 0;
+        channels = format.channels == 1 ? MONO : CHECKING;
+        duplicateBlocks = 0;
+        evidence = CHECKING;
+        gain.reset();
+        haveSco = false;
+        return true;
+    }
+
+    int channelStatus() {
+        return channels;
+    }
+
+    // Inspect the entire normalized block before gain or sanitization. Even
+    // one real difference matters. Correlation is not evidence of duplication.
+    private int compareChannels() {
+        double left = 0, right = 0;
+        boolean equal = true;
+        for (int i = 0; i < samples.length; i += 2) {
+            float l = samples[i], r = samples[i + 1];
+            if (!Float.isFinite(l) || !Float.isFinite(r) || Math.abs(l) > 1 || Math.abs(r) > 1)
+                return CHECKING;
+            left += l * l;
+            right += r * r;
+            if (l != r) equal = false;
+        }
+        if (Math.max(left, right) < ACTIVE_ENERGY) return CHECKING;
+        return equal ? MONO : STEREO;
+    }
+
+    // Commit only after the final mute check. Keep the last confirmed mode
+    // through quiet pauses, but never combine separate bursts to infer mono.
+    // No downmix is needed: auto-mono already has identical L and R, and the
+    // first different frame must reach the PC with both channels intact.
+    int proposedStatus() {
+        if (evidence == STEREO) return STEREO;
+        if (evidence == MONO && duplicateBlocks >= DUPLICATE_BLOCKS - 1) return MONO;
+        return channels;
+    }
+
+    void confirmPacket() {
+        channels = proposedStatus();
+        duplicateBlocks = evidence == MONO ? Math.min(DUPLICATE_BLOCKS, duplicateBlocks + 1) : 0;
+        evidence = CHECKING;
     }
 
     int offset() {
@@ -143,8 +200,10 @@ final class StudioPcm {
     void encode(boolean allowed, boolean automatic, int db) {
         if (remaining() != 0) throw new IllegalStateException("Incomplete capture block");
         filled = 0;
-        boolean send = allowed && routeReady;
+        boolean send = allowed && routeReady && !mixedRoute;
         routeReady = true;
+        boolean measure = format.channels == 2 && routeId >= 0 && !mixedRoute;
+        mixedRoute = false;
         if (!send) {
             silence();
             return;
@@ -152,6 +211,7 @@ final class StudioPcm {
         if (pcm16 != null) {
             for (int i = 0; i < pcm16.length; i++) samples[i] = pcm16[i] / 32768f;
         }
+        evidence = measure ? compareChannels() : CHECKING;
         if (format == Format.SCO_16) expandSco();
         if (format.channels == 1) {
             // Duplicate mono explicitly. Work backwards to keep input intact.
@@ -167,6 +227,8 @@ final class StudioPcm {
 
     void silence() {
         Arrays.fill(packet, (byte)0);
+        duplicateBlocks = 0;
+        evidence = CHECKING;
         gain.reset();
         haveSco = false;
     }

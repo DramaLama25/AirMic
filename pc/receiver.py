@@ -17,7 +17,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import psutil
+import pcm_stream
 import wireless
+from link_stats import LinkStats
 from nearby import JOIN, Nearby, PORT as DISCOVERY_PORT
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -132,8 +134,17 @@ class Phone(socketserver.BaseRequestHandler):
                 if not hmac.compare_digest(auth[:32], app.token.encode()):
                     phone.sendall(b"N")
                     return
-                if auth[32:] not in (b"\n", b"U"):
-                    reply = app.remote_noise(auth[32:], read_exact(phone, 16))
+                kind = auth[32:]
+                if kind == b"L":
+                    app.remote_stats(phone, self.client_address[0], read_exact(phone, 16))
+                    return
+                # The fixed suffix distinguishes framed PCM from legacy
+                # Float32 and leaves old receivers able to reject it with N.
+                if kind == b"X" and read_exact(phone, 16) != pcm_stream.LOGIN:
+                    phone.sendall(b"N")
+                    return
+                if kind not in (b"\n", b"U", b"X"):
+                    reply = app.remote_noise(kind, read_exact(phone, 16))
                     phone.sendall(reply)
                     return
                 # Authenticate first so a stale QR cannot claim the single
@@ -146,26 +157,29 @@ class Phone(socketserver.BaseRequestHandler):
                         with app.audio_lock:
                             if app.closed:
                                 return
+                            app.stats = LinkStats()
                             app.phone = phone
-                            if auth[32:] != b"U":
+                            app.stream_bits = None if kind == b"X" else 32
+                            if kind != b"U":
                                 app.started = time.monotonic()
                                 app.peer = self.client_address[0]
                             app.control_key = secrets.token_bytes(16)
                             app.discovery = None
                             if app.nearby:
                                 app.nearby.pending = None
-                        if auth[32:] == b"U":
+                        if kind == b"U":
                             wireless.receive(app, phone, filters, self.client_address[0])
                             return
-                        # Explicit Float32 acknowledgement prevents a legacy
-                        # mono client from starting a stream with this format.
-                        phone.sendall(b"F" + app.control_key)
-                        app.receive_audio(phone, filters)
+                        framed = kind == b"X"
+                        phone.sendall((b"X" if framed else b"F") + app.control_key)
+                        app.receive_audio(phone, filters, framed=framed)
                 finally:
                     try:
                         with app.audio_lock:
+                            app.stats.close()
                             app.phone = app.peer = None
                             app.using_opus = False
+                            app.stream_bits = 32
                             app.control_key = None
                             app.clear_outputs()
                     finally:
@@ -278,6 +292,7 @@ class Receiver:
         self.address, self.subnet = address, subnet
         self.playback = Playback()
         self.controls = Controls()
+        self.stats = LinkStats()
         self.exclusive = threading.Lock()
         self.audio_lock = threading.Lock()
         self.generation = 0
@@ -289,6 +304,7 @@ class Receiver:
         self.listeners = set()
         self.phone = self.peer = self.download = self.local = None
         self.using_opus = False
+        self.stream_bits = 32
         self.closed = False
         self.nearby = None
         self.server = serve(PhoneServer((address, port), Phone), subnet, self)
@@ -317,6 +333,18 @@ class Receiver:
             elif command != b"?":
                 return b"N"
             return b"1" if self.controls.noise else b"0"
+
+    def remote_stats(self, phone, peer, key):
+        # Snapshot this call's object while authenticated. No socket I/O
+        # runs under the audio lock or in the phone's capture handler.
+        with self.audio_lock:
+            valid = (not self.closed and self.peer == peer and self.control_key is not None
+                     and hmac.compare_digest(key, self.control_key))
+            stats = self.stats
+        if valid:
+            stats.watch(phone)
+        else:
+            phone.sendall(b"N")
 
     def discover(self):
         with self.audio_lock:
@@ -373,19 +401,28 @@ class Receiver:
                 self.mute_revision += 1
                 self.clear_outputs()
 
-    def receive_audio(self, phone, filters):
+    def receive_audio(self, phone, filters, framed=False):
         generation = self.generation
         last_block = None
         phone_silent = False
         while not self.closed:
             # Tag a block when its first bytes arrive. A mute transition
             # during a split read must invalidate the entire block.
-            block = phone.recv(len(SILENCE))
+            block = phone.recv(1 if framed else len(SILENCE))
             if not block:
                 return
             started = time.monotonic()
             current = self.generation
-            if len(block) < len(SILENCE):
+            if framed:
+                # Timestamp and tag the header, before the blocking read of
+                # its payload. Never join samples across a mute or a stall.
+                header = block[0]
+                try:
+                    width, channels, size = pcm_stream.layout(header)
+                except ValueError:
+                    return
+                block = pcm_stream.decode(header, read_exact(phone, size))
+            elif len(block) < len(SILENCE):
                 block += read_exact(phone, len(SILENCE) - len(block))
             now = time.monotonic()
             # Clearing the output queues alone would leave speech in the
@@ -396,16 +433,21 @@ class Receiver:
                 continue
             if current != self.generation:
                 continue
+            if framed:
+                self.stream_bits = width * 8
+                self.stats.set_channels(1 if header & 15 == pcm_stream.MONO_FULL else channels)
             if generation != current or (last_block is not None and
                                          started - last_block > Playback.MAX_GAP):
                 filters.reset()
                 generation = current
             last_block = now
-            # Android mutes by sending all-zero input. Only flush on the
-            # transition. A filter may independently produce silent output.
-            silent = block == SILENCE
-            self.publish(filters.process(block), generation, flush=silent and not phone_silent)
-            phone_silent = silent
+            # Flush only on an explicit pause. A quiet PCM16 block can
+            # round to zero without any mute or device change.
+            paused = bool(header & pcm_stream.RESET) if framed else block == SILENCE
+            processed = (filters.process(block, reset_silence=paused) if framed
+                         else filters.process(block))
+            self.publish(processed, generation, flush=paused and not phone_silent)
+            phone_silent = paused
 
     def publish(self, processed, generation, flush=False):
         with self.audio_lock:
@@ -447,6 +489,8 @@ class Receiver:
     def close(self):
         with self.audio_lock:
             self.closed = True
+            self.stats.close()
+            self.stream_bits = 32
             self.discovery = None
             phone = self.phone
             self.clear_outputs()

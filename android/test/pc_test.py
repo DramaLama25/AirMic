@@ -26,13 +26,17 @@ jar = src / "deps" / "zxing.jar"
 with tempfile.TemporaryDirectory() as classes:
     subprocess.run([jdk / "bin/javac.exe", "-encoding", "UTF-8", "-cp", jar, "-d", classes,
                     src / "src/Pairing.java", src / "src/StudioPcm.java",
-                    src / "src/MicGain.java", src / "test/PcClient.java"], check=True)
+                    src / "src/MicGain.java", src / "src/PcmOutput.java", src / "test/PcClient.java"], check=True)
     pc = Receiver("127.0.0.1", ipaddress.ip_network("127.0.0.1/32"), port=0)
     try:
         # Keep the TLS pin and authentication token, substitute a sample home IP
         # and redirect the socket inside the test client only.
         qr = qrcode.make(pc.pair.replace("127.0.0.1", "192.168.50.10")).convert("L")
-        received = queue.Queue()
+        class Observed(queue.Queue):
+            def put_nowait(self, block):
+                super().put_nowait((block, pc.stream_bits, *pc.stats.snapshot()))
+
+        received = Observed()
         pc.listeners.add(received)
         # Test PIN redemption over real TLS without sending UDP on the LAN.
         pc.discovery = invite = Invitation(pc.pair)
@@ -56,8 +60,19 @@ with tempfile.TemporaryDirectory() as classes:
         for i in range(10):
             expected = b"".join(struct.pack("<ff", .25 + (i*480 + f) * 2**-24,
                                             -((i+f) % 31 + 1) * 2**-25) for f in range(480))
-            if received.get(timeout=2) != expected:
+            block, bits, channels, rtt, loss = received.get(timeout=2)
+            if (bits, channels, loss) != (32, 2, None) or (i == 9 and rtt is None):
+                raise AssertionError("Invalid live PCM statistics")
+            if block != expected:
                 raise AssertionError(f"Float32 stereo mismatch in block {i}")
-        print("PASS: QR, PIN, nearby approval, remote noise control, stale session rejection and 4,800 bit-exact stereo frames.")
+        for bits in (16, 24, 32):
+            left = .25 if bits == 16 else .25 + 2**-20
+            for channels in (1, 2):
+                expected = struct.pack("<ff", left, left if channels == 1 else -.5) * 480
+                block, depth, count, rtt, loss = received.get(timeout=2)
+                if (block, depth, count, loss) != (expected, bits, channels, None) or rtt is None:
+                    raise AssertionError(f"Incorrect PCM{bits} {channels}-channel audio or link data")
+        print("PASS: QR, PIN, nearby approval, remote noise, stale session rejection, RTT, "
+              "4,800 bit-exact stereo frames and live PCM16/24/Float32 mono/stereo changes.")
     finally:
         pc.close()

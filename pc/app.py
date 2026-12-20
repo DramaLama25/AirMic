@@ -21,7 +21,7 @@ from i18n import Labels, preference, save_preference
 from qr_view import FullQr, enlarge, expand_icon, qr_image
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.3.2 · Experimental"
+VERSION = "Studio 0.4 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -50,7 +50,7 @@ class App(ui.CTk):
         self.title(f"AirMic {VERSION}")
         self.t = Labels(preference())
         self.words = []
-        self.geometry("888x648")
+        self.geometry("888x682")
         self.resizable(False, False)
         self.configure(fg_color=theme.BACKGROUND)
         self.iconbitmap(str(HOME / "AirMic.ico"))
@@ -162,8 +162,15 @@ class App(ui.CTk):
         self.gain = self.slider("gain", -12, 18, 0, 123, 228, 257)
         self.gain_label = self.label(self.filters, "", 388, 226, 13, theme.ACCENT)
         self.gain_label.configure(text="0 dB")
-        self.format_label = self.label(self, "format", 28, 620, 12, theme.SUBTLE, width=338)
-        self.echo_status = self.label(self, "", 390, 620, 12, theme.SUBTLE, width=470)
+        link = ui.CTkFrame(self, width=342, height=48, fg_color=theme.PANEL, corner_radius=12)
+        link.place(x=26, y=625)
+        ui.CTkFrame(link, width=1, height=28, fg_color=theme.FIELD).place(x=170, y=10)
+        self.label(link, "link_rtt", 16, 4, 12, theme.SUBTLE, width=139)
+        self.label(link, "link_loss", 187, 4, 12, theme.SUBTLE, width=139)
+        self.rtt_value = self.label(link, "", 16, 22, 14, theme.ACCENT, True, width=139)
+        self.loss_value = self.label(link, "", 187, 22, 14, theme.ACCENT, True, width=139)
+        self.format_label = self.label(self, "", 390, 627, 13, theme.TEXT, True, width=470)
+        self.echo_status = self.label(self, "", 390, 650, 12, theme.SUBTLE, width=470)
         self.apply_language(self.t.selection)
         self.after(200, self.start)
 
@@ -218,6 +225,7 @@ class App(ui.CTk):
         self.output_labels()
         self.pair_labels()
         self.mute_style(self.engine and self.engine.controls.muted)
+        self.update_link()
         # The next regular UI tick refreshes the status and echo messages.
         if not self.engine:
             self.status.configure(text=t("waiting"))
@@ -711,6 +719,32 @@ class App(ui.CTk):
                             fg_color=theme.MUTE_BUTTON if muted else theme.FIELD,
                             hover_color=theme.MUTE_HOVER if muted else theme.HOVER)
 
+    def update_link(self):
+        # The receiver collects observations on its network workers. Never
+        # wait on a phone or send probes from the UI or the audio callback.
+        e = self.engine
+        delay = loss = "—"
+        encoding = "48 kHz   /   —"
+        if e and e.peer:
+            channels, rtt, missing = e.stats.snapshot()
+            if rtt is not None:
+                delay = f"{rtt:.1f} {self.t('link_ms')}"
+            if not e.using_opus:
+                # The TLS stream does not expose TCP retransmissions.
+                loss = f"—  ({self.t('link_tcp')})"
+            elif missing is not None:
+                loss = f"{missing:.1f}%"
+            status = ("—" if channels is None else
+                      self.t(("live_checking", "live_mono", "live_stereo")[channels]))
+            bits = e.stream_bits
+            codec = {None: "—", 16: "PCM16", 24: "PCM24", 32: "Float32"}[bits]
+            stream = "Opus   /   UDP + AES" if e.using_opus else f"{codec}   /   TLS"
+            encoding = f"48 kHz   /   {status}   /   {stream}"
+        for label, value in ((self.rtt_value, delay), (self.loss_value, loss),
+                             (self.format_label, encoding)):
+            if label.cget("text") != value:
+                label.configure(text=value)
+
     def refresh(self):
         e = self.engine
         # Remote commands update Controls under the audio lock. Only the Tk
@@ -719,11 +753,7 @@ class App(ui.CTk):
         if bool(noise.get()) != e.controls.noise:
             (noise.select if e.controls.noise else noise.deselect)()
         self.show_backend()
-        encoding = self.t("format")
-        if e.using_opus:
-            encoding = encoding.replace("Float32", "Opus").replace("TLS", "UDP + AES")
-        if self.format_label.cget("text") != encoding:
-            self.format_label.configure(text=encoding)
+        self.update_link()
         self.update_echo()
         now = time.monotonic()
         self.refresh_request(now)

@@ -70,7 +70,7 @@
     <string name="input_error">चुना हुआ माइक उपलब्ध नहीं है। उसे दोबारा कनेक्ट करें या “माइक की सेटिंग” में कोई और इनपुट चुनें।</string>
     <string name="mic_error">माइक उपलब्ध नहीं है। माइक के इस्तेमाल की अनुमति दें और रिकॉर्डिंग कर रहे दूसरे ऐप बंद करें।</string>
     <string name="busy">दूसरा फ़ोन पहले से कनेक्ट है। उस पर माइक बंद करके फिर कोशिश करें।</string>
-    <string name="rejected">कंप्यूटर ने कनेक्शन अस्वीकार कर दिया। अभी दिख रहा पेयरिंग का QR कोड स्कैन करें।</string>
+    <string name="rejected">कंप्यूटर ने कनेक्शन स्वीकार नहीं किया। फ़ोन और कंप्यूटर दोनों पर Studio अपडेट करें, फिर कंप्यूटर पर दिख रहा पेयरिंग का QR कोड स्कैन करें।</string>
     <string name="unprocessed">बिना प्रोसेसिंग के</string>
     <string name="speech_input">स्पीच इनपुट</string>
     <string name="standard_input">स्टैंडर्ड इनपुट</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (विकल्प के तौर पर)</string>
     <string name="wide">दूर से भी आवाज़ लेता है</string>
     <string name="app_stereo">ऐप इनपुट · स्टीरियो · %1$s</string>
+    <string name="stereo_checking">स्टीरियो की जाँच हो रही है · %1$s</string>
+    <string name="duplicate_mono">मोनो · दोनों चैनल एक जैसे · %1$s</string>
     <string name="app_mono">ऐप इनपुट · दोनों चैनलों पर मोनो · %1$s</string>
     <string name="find_pc">कंप्यूटर खोजें</string>
     <string name="usb_setup">यूएसबी सेट अप करें</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">कंप्यूटर की स्क्रीन से आईडी मिलाएँ और वहाँ दिख रहा 8 अंकों का पिन डालें।</string>
     <string name="pin_error">कनेक्शन नहीं हुआ। आईडी और पिन जाँचें और दोबारा खोजें।</string>
     <string name="mono_input">मोनो इनपुट</string>
-    <string name="mono_help">मोनो में दोनों चैनलों पर एक ही आवाज़ आती है। स्टीरियो उपलब्ध होने पर उसका इस्तेमाल करने के लिए यह विकल्प बंद रखें।</string>
+    <string name="mono_help">यह विकल्प बंद रहने पर Studio हर माइक के लिए स्टीरियो की जाँच करता है। दोनों चैनल एक जैसे हों तो दोनों पर एक ही मोनो ऑडियो भेजता है। हमेशा मोनो इस्तेमाल करने के लिए यह विकल्प चालू करें।</string>
+    <string name="stream_depth">स्ट्रीम की बिट डेप्थ</string>
+    <string name="stream_depth_help">यह सेटिंग बिना कंप्रेस किए गए ऑडियो के लिए है। कम बिट डेप्थ पर कम डेटा लगता है। Opus का बिटरेट तय है। फ़ोन की रिकॉर्डिंग की बिट डेप्थ अलग हो सकती है।</string>
     <string name="opus_mode">वाई-फ़ाई पर कम डेटा इस्तेमाल करें (Opus)</string>
     <string name="opus_help">Opus ऑडियो को कंप्रेस करता है। बिना कंप्रेशन के ऑडियो भेजने के लिए यह विकल्प बंद रखें। सेटिंग बदलने से पहले माइक बंद करें।</string>
     <string name="opus_unavailable">Opus से कनेक्ट नहीं हो पाया। कंप्यूटर पर ऐप और फ़ायरवॉल की जाँच करें या माइक की सेटिंग में Opus बंद करें।</string>

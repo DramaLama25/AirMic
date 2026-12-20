@@ -22,11 +22,13 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 
 ## Wi-Fi compression and quick controls
 
-Studio includes a mono preference, an optional lower-data Wi-Fi mode and Android quick controls. The default uncompressed stream preserves the most detail. See [Wi-Fi, mono and shortcuts](STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) for setup and tradeoffs. If Opus cannot connect, check local network access for the Windows receiver. UDP normally uses port 48765 and may use a different local port if that one is unavailable. Switch Opus off to return to the TLS stream.
+Use Studio 0.4 on both devices. In **Mic settings → Stream bit depth**, choose **PCM16** for calls, **PCM24** to keep more detail or **Float32** for full input precision. You can change this mid-call. Compared with Float32, PCM16 halves the uncompressed audio payload at the same channel count. It keeps the same 10 ms block length. Windows shows the active format and **Round trip** in milliseconds. **Packet loss** covers the last five seconds of Opus audio before recovery. A dash means the reading is unavailable. See [what the readings mean](STUDIO.md#stream-bit-depth-and-connection-readings).
+
+Studio also includes a mono preference, an optional lower-data Wi-Fi mode and Android quick controls. See [Wi-Fi, mono and shortcuts](STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) for setup and tradeoffs. If Opus cannot connect, check local network access for the Windows receiver. UDP normally uses port 48765 and may use a different local port if that one is unavailable. Switch Opus off to return to the TLS stream.
 
 ## Hands-free use and external mics
 
-Studio starts at 0 dB with **Natural**. The live input label reports the channel count and sample format Android gives the app. A mono route feeds both channels. A phone can also supply two identical channels in a stereo format. If the live label shows **Speech input (fallback)**, try **Standard** with **Mono input** off and compare the two channels again.
+Studio starts at 0 dB with **Natural**. Leave **Mono input** off. After a preset or microphone change, speak for a moment while the phone checks the channels. Studio recognizes matching channels as mono and resumes stereo when an active signal differs. Windows keeps a two-channel output throughout. The live input precision on Android can differ from the selected stream depth. If the live label shows **Speech input (fallback)**, try **Standard** with **Mono input** off and compare the two channels again.
 
 On the phone, tap **Mic settings**. For a phone on your desk, start with **Phone mic**, **Hands-free**, **Auto level** on and a **+24 dB** gain limit. Start the microphone and speak from where you sit. Watch the live peak meter and aim for −12 to −6 dB. If your voice is still too quiet, raise the limit up to +30 dB or turn Auto level off and try manual gain. Higher gain also brings up room noise. Start with Windows gain at 0 dB and the noise gate off.
 

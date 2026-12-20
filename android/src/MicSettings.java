@@ -10,6 +10,8 @@ final class MicSettings {
     static final int HANDS_FREE = 0, NATURAL = 1, STANDARD = 2;
     static final int[] NAMES = {R.string.hands_free, R.string.natural, R.string.standard};
     static volatile MicSettings active;
+    // The encoder reads this once per frame. Changing it never reopens a mic.
+    static volatile int streamBits = 32;
     final int mode, db;
     final boolean automatic, mono;
 
@@ -34,6 +36,7 @@ final class MicSettings {
     static MicSettings load(Context context) {
         if (active == null) {
             SharedPreferences p = context.getSharedPreferences("mic", Context.MODE_PRIVATE);
+            streamBits = depth(p.getInt("streamBits", 32));
             MicSettings defaults = preset(p.getInt("mode", NATURAL), p.getBoolean("mono", false));
             active = new MicSettings(defaults.mode, p.getBoolean("auto", defaults.automatic),
                     p.getInt("db", defaults.db), defaults.mono);
@@ -48,6 +51,20 @@ final class MicSettings {
         context.getSharedPreferences("mic", Context.MODE_PRIVATE).edit()
                 .putInt("mode", mode).putBoolean("auto", automatic).putInt("db", db)
                 .putBoolean("mono", mono).apply();
+    }
+
+    private static int depth(int bits) {
+        return bits == 16 || bits == 24 ? bits : 32;
+    }
+
+    static void setDepth(Context c, int bits) {
+        streamBits = depth(bits);
+        c.getSharedPreferences("mic", Context.MODE_PRIVATE).edit().putInt("streamBits", streamBits).apply();
+    }
+
+    static String depthLabel() {
+        int bits = streamBits;
+        return bits == 32 ? "Float32" : "PCM" + bits;
     }
 
     // Transport is negotiated once per connection, independent of live gain,
@@ -76,6 +93,6 @@ final class MicSettings {
         return c.getString(NAMES[mode]) + "   •   " +
                 (automatic ? c.getString(R.string.auto_level) : decibels(c, db, true))
                 + (mono ? "   •   " + c.getString(R.string.mono_input) : "")
-                + (wireless(c) ? "   •   Opus" : "");
+                + "   •   " + (wireless(c) ? "Opus" : depthLabel());
     }
 }

@@ -1,6 +1,6 @@
 # AirMic Studio for Android
 
-Studio for Android 8.0 and newer sends 48 kHz stereo Float32 over your private network. Install the matching Windows Studio receiver. The package name is `local.airmic.phone.studio`, so the original AirMic app and settings stay separate. See [getting started](../docs/STUDIO.md).
+Studio for Android 8.0 and newer streams 48 kHz audio over your private network. Use Studio 0.4 on both devices for selectable PCM depth and live link status. Install the matching Windows Studio receiver. The package name is `local.airmic.phone.studio`, so the original AirMic app and settings stay separate. See [getting started](../docs/STUDIO.md).
 
 **AI disclosure.** OpenAI Codex generated the AirMic Android implementation, tests and documentation with direction from the project owner. The QR decoder is the separately licensed ZXing library. Review the code and test your own hardware before relying on it, especially when switching microphones or handling sensitive audio.
 
@@ -36,7 +36,9 @@ Use [the Studio guide](../docs/STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) 
 
 Studio starts in **Natural** at 0 dB. **Mono input** forces one Android channel, duplicated to stereo. For lower network use, stop recording before turning on **Use less Wi-Fi data (Opus)**. The default uncompressed connection preserves the most detail. The live format reports the app input. Android may convert the underlying signal. When stereo is unavailable Studio can send mono on both channels. **Keep screen on while streaming** works while this screen is visible.
 
-AirMic remembers the input name, preset, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
+Leave **Mono input** off for automatic detection. Speak for a moment after each change. Studio checks the active channels again for each preset or input. Try **Standard** if a speech preset gives two identical channels. **Stream bit depth** selects Float32, PCM24 or PCM16 for uncompressed transport. Change it live. The Windows format shows what the phone sends. The Android input line describes what Android supplies. Opus disables the depth picker and remembers your last choice.
+
+AirMic remembers the input name, preset, mono preference, stream bit depth, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
 
 - **Hands-free** starts with automatic leveling up to +24 dB. Place the phone on a desk with the microphone openings clear. The speech input requests a wide pickup field for the phone mic on Android 10 and later. Actual pickup depends on the device.
 - **Natural** requests unprocessed input if the phone reports support. It falls back to the speech input and then standard input. The live settings screen shows the input being used.
@@ -70,7 +72,7 @@ Follow [the build instructions](../BUILD.md) before running tests. Each check co
 - [Host tests](test.ps1) exercise generated QR images, address validation, certificate pinning, authentication replies and synthetic PCM samples. They also check gain, peak limiting, silent and partial blocks, and conversion of legacy Bluetooth samples. The control tests simulate duplicate taps, delayed commands from earlier sessions, reordered inputs, missing devices and repeated device names.
 - From this Android directory, run `python test/locales.py` with Python 3 to compare every translation with the English string IDs, format arguments, Java references and system language list. This checks resource coverage. To check layout and wording, switch languages on a device and inspect the pairing screen, input picker, gain settings and live notification.
 - Run `python test/themes.py` to check text and meter color contrast in both palettes. On a device, switch themes while streaming, with **Mic settings** open and the microphone muted. Verify that the PC remains connected, the input and gain stay selected, and the phone continues sending silence until you unmute.
-- [Receiver integration test](test/pc_test.py) runs the Windows receiver on loopback and compares ten PCM blocks byte for byte. Its Java client can retry QR decoding in aligned-image mode. The phone scanner instead requests another camera frame.
+- [Receiver integration test](test/pc_test.py) runs the Windows receiver on loopback and compares ten Float32 blocks byte for byte, then verifies each stream depth in mono and stereo plus the separate round-trip probe. Its Java client can retry QR decoding in aligned-image mode. The phone scanner instead requests another camera frame.
 - Android emulator checks covered the Studio package, initial settings, tethering guidance, discovery cancellation and pairing using a forwarded announcement and a forwarded nearby reply. Early PC decline dismisses the comparison. See [test limits](../docs/STUDIO.md#what-was-checked).
 
 On a real phone, test camera focus and input selection. While streaming, lock the screen and confirm that the receiver continues getting audio. Mute from the notification, change presets and confirm that the receiver stays silent until you unmute. Stop and immediately restart, then check the selected input and Bluetooth audio again. Test each wired, USB and Bluetooth device you intend to use. In a private test session, disconnect an explicitly selected external mic and confirm that the stream stops. Phone power management, competing apps and vendor audio processing can change the result.
@@ -79,4 +81,4 @@ The included native Opus encoder uses the [Xiph.Org license](../pc/licenses/Opus
 
 ## Wire format
 
-See [the Studio protocol](../docs/DESIGN.md#on-the-wire) for the AirMic2 QR, discovery, per-session noise control, 3,840-byte uncompressed audio blocks, the encrypted Opus option and older client rejection.
+See [the Studio protocol](../docs/DESIGN.md#on-the-wire) for the AirMic2 QR, discovery, per-session noise control, framed PCM, the link monitor, encrypted Opus and compatibility with earlier versions.

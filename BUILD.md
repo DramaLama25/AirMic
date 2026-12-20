@@ -44,7 +44,7 @@ If you have no `py` launcher, substitute the full path of a Python 3.12 x64 exec
 
 ## 2. Build the native audio codecs and Android APK
 
-Studio 0.3 uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
+Studio 0.4 uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
 
 ~~~powershell
 $ndk = Join-Path $sdk 'ndk\30.0.16248370'
@@ -89,7 +89,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Android contrast checks failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Desktop language tests failed' }
 & $python .\pc\test_theme.py
 if ($LASTEXITCODE -ne 0) { throw 'Desktop contrast tests failed' }
-foreach ($test in 'test_routes', 'test_startup', 'test_qr_view', 'test_nearby', 'test_input_setup') {
+foreach ($test in 'test_routes', 'test_pcm_stream', 'test_link_stats', 'test_startup', 'test_qr_view', 'test_nearby', 'test_input_setup') {
     & $python ".\pc\$test.py"
     if ($LASTEXITCODE -ne 0) { throw "$test failed" }
 }
@@ -112,7 +112,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Phone and receiver integration test failed' }
 - Android host tests exercise QR rotation, address checks, TLS certificate pinning, authentication, gain, limiting, sample conversion, duplicate or delayed notification commands and the choice between identically named microphones. They use the downloaded ZXing JAR and generate a disposable test certificate under `airmic-private\test-*` in the checkout. Exclude this directory from releases.
 - Desktop language tests check all 11 menu entries, Windows locale matching, message placeholders and saved preferences. They use a temporary settings folder.
 - Receiver tests cover filters, virtual cable selection, buffering, mute, authentication, reconnects and local WAV and APK delivery. Regression checks simulate split audio blocks during mute, incomplete buffers across reconnects, similar speaker names, delayed APK timers and USB helper failures. The USB worker tests use a fake helper and leave Windows devices alone. Expect `OK` from the Python test runner.
-- The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and 4,800 matching stereo Float32 frames. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765, optional APK transfer on TCP 48766 and UDP 48767 for nearby discovery and manual Find PC. Use `--no-nearby` to disable automatic replies. The startup tests use a hidden receiver on loopback to verify the two enabled speech filters, the RNNoise fallback and manual changes across network switches. The setup tests mock downloads and installer execution. The nearby tests use loopback peers.
+- The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and 4,800 matching stereo Float32 frames, live PCM16/24/Float32 switches, mono expansion and a round-trip reading. The framed PCM suite checks split reads, resets, quiet signals and rejected headers. The link tests check probe expiry, authentication, UDP gaps, recovery and mute transitions. Build the Windows Opus DLL for the UDP integration case. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765, optional APK transfer on TCP 48766 and UDP 48767 for nearby discovery and manual Find PC. Use `--no-nearby` to disable automatic replies. The startup tests use a hidden receiver on loopback to verify the two enabled speech filters, the RNNoise fallback and manual changes across network switches. The setup tests mock downloads and installer execution. The nearby tests use loopback peers.
 
 For a manual check, run `& $exe`, test the expand button and **F11** on both QR codes, check that **Esc** returns to the same code and that expanding a download preserves the five-minute deadline. Next install the matching APK and follow the [connection steps](android/README.md). Verify that the enlarged pairing view closes when streaming begins. Check the phone and PC meters, mute, screen lock and reconnect. Verify a recording in the target application separately. Automated tests cannot confirm the acoustics, headset routing or Windows driver behavior on a particular device.
 

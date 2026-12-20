@@ -9,6 +9,7 @@ try {
     if ($LASTEXITCODE) {throw 'Could not generate test certificate.'}
     & "$Jdk\bin\javac.exe" -encoding UTF-8 -cp deps\zxing.jar -d $build src\Pairing.java test\ProtocolTest.java `
         src\MicGain.java src\StudioPcm.java test\MicGainTest.java test\StudioPcmTest.java `
+        src\PcmOutput.java test\PcmOutputTest.java `
         src\InputChoice.java src\SessionControls.java test\ControlTest.java `
         src\ShortcutPolicy.java test\ShortcutPolicyTest.java
     if ($LASTEXITCODE) {throw 'Could not compile tests.'}
@@ -18,6 +19,8 @@ try {
     if ($LASTEXITCODE) {throw 'Microphone level test failed.'}
     & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.StudioPcmTest
     if ($LASTEXITCODE) {throw 'Studio audio format test failed.'}
+    & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.PcmOutputTest
+    if ($LASTEXITCODE) {throw 'PCM transport test failed.'}
     & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.ControlTest
     if ($LASTEXITCODE) {throw 'Microphone control test failed.'}
     & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.ShortcutPolicyTest

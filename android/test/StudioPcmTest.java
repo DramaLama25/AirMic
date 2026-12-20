@@ -11,6 +11,9 @@ import java.util.concurrent.TimeUnit;
 import local.airmic.phone.StudioPcm.Format;
 import local.airmic.phone.StudioPcm.Probe;
 import local.airmic.phone.StudioPcm.Probe.Result;
+import static local.airmic.phone.StudioPcm.CHECKING;
+import static local.airmic.phone.StudioPcm.MONO;
+import static local.airmic.phone.StudioPcm.STEREO;
 
 /** Host-side checks of the exact bytes written by the Studio Android sender. */
 public final class StudioPcmTest {
@@ -66,6 +69,7 @@ public final class StudioPcmTest {
 
         for (Format format : new Format[]{Format.MONO_FLOAT, Format.MONO_16}) {
             StudioPcm mono = new StudioPcm(format);
+            check(mono.channelStatus() == MONO, "Single-channel recording should never need detection.");
             for (int i = 0; i < 480; i++) {
                 if (format.floating) mono.samples[i] = i * 1e-9f;
                 else mono.pcm16[i] = (short)i;
@@ -80,6 +84,7 @@ public final class StudioPcmTest {
         }
 
         StudioPcm sco = new StudioPcm(Format.SCO_16);
+        check(sco.channelStatus() == MONO, "SCO is always mono.");
         for (int i = 0; i < 80; i++) sco.pcm16[i] = (short)(i * 6);
         sco.append(80, true);
         sco.encode(true, false, 0);
@@ -95,6 +100,131 @@ public final class StudioPcmTest {
         sco.append(80, true);
         sco.encode(true, false, 0);
         check(Arrays.equals(sco.packet, new byte[3840]), "Old Bluetooth audio survived mute.");
+    }
+
+    private static void block(StudioPcm audio, float left, float right, int gainDb) {
+        for (int i = 0; i < audio.samples.length; i += 2) {
+            audio.samples[i] = left;
+            audio.samples[i + 1] = right;
+        }
+        audio.append(960, true);
+        audio.encode(true, false, gainDb);
+        audio.confirmPacket();
+    }
+
+    private static void duplicates(StudioPcm audio, int count) {
+        for (int i = 0; i < count; i++) block(audio, .125f, .125f, 0);
+    }
+
+    private static void channelDetection() {
+        StudioPcm audio = new StudioPcm(Format.STEREO_FLOAT);
+        block(audio, .5f, -.5f, 0);
+        check(audio.channelStatus() == CHECKING, "Missing route provided stereo evidence.");
+        audio.setRoute(7);
+        for (int i = 0; i < 30; i++) block(audio, 0, 0, 0);
+        for (int i = 0; i < 30; i++) block(audio, .0001f, .0001f, 30);
+        block(audio, .0001f, -.0001f, 30);
+        check(audio.channelStatus() == CHECKING, "Silence or boosted quiet audio was classified.");
+        for (float invalid : new float[]{Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, 1.1f, -2f}) {
+            for (int i = 0; i < 25; i++) {
+                Arrays.fill(audio.samples, .125f);
+                audio.samples[0] = -.125f;
+                audio.samples[959] = invalid;
+                audio.append(960, true);
+                audio.encode(true, false, 0);
+                audio.confirmPacket();
+            }
+            check(audio.channelStatus() == CHECKING, "An invalid block gave stereo evidence.");
+        }
+        for (int i = 0; i < 25; i++) block(audio, 1.01f, 1.01f, 0);
+        check(audio.channelStatus() == CHECKING, "Invalid amplitudes gave duplicate evidence.");
+
+        duplicates(audio, 19);
+        block(audio, 0, 0, 0);
+        duplicates(audio, 19);
+        check(audio.channelStatus() == CHECKING, "Separate bursts were treated as sustained mono.");
+        audio.append(960, true);
+        audio.encode(true, false, 0);
+        audio.silence();  // A mute arrived during encoding.
+        audio.confirmPacket();
+        duplicates(audio, 19);
+        check(audio.channelStatus() == CHECKING, "A late mute contributed evidence.");
+        duplicates(audio, 1);
+        check(audio.channelStatus() == MONO, "200 ms of active duplicate samples should report mono.");
+        check(decode(audio)[1] == .125f, "Detected mono changed the samples.");
+        block(audio, 0, 0, 0);
+        block(audio, .0001f, -.0001f, 0);
+        check(audio.channelStatus() == MONO && decode(audio)[1] == -.0001f,
+                "Quiet details were dropped or changed the confirmed mode.");
+
+        Arrays.fill(audio.samples, .125f);
+        audio.samples[959] = Math.nextUp(.125f);
+        audio.append(960, true);
+        audio.encode(true, false, 0);
+        audio.confirmPacket();
+        check(audio.channelStatus() == STEREO && decode(audio)[959] == Math.nextUp(.125f),
+                "Even one differing active Float32 sample must restore stereo intact.");
+        duplicates(audio, 19);
+        check(audio.channelStatus() == STEREO, "A short mono passage displaced real stereo.");
+        duplicates(audio, 1);
+        check(audio.channelStatus() == MONO, "A sustained change back to mono went unnoticed.");
+        block(audio, 0, .125f, 0);
+        check(audio.channelStatus() == STEREO, "One active side was mistaken for mono.");
+    }
+
+    private static void channelRoutes() {
+        StudioPcm audio = new StudioPcm(Format.STEREO_FLOAT);
+        audio.setRoute(3);
+        duplicates(audio, 20);
+        audio.setRoute(3);
+        check(audio.channelStatus() == MONO, "Repeated observations of the same route reset detection.");
+        audio.append(200, true);
+        audio.setRoute(4);
+        check(audio.channelStatus() == CHECKING, "New device inherited the previous channel status.");
+        audio.samples[201] = -.125f;
+        audio.append(760, true);
+        audio.encode(true, false, 0);
+        audio.confirmPacket();
+        check(audio.channelStatus() == CHECKING, "Mixed input block identified a new route.");
+        check(Arrays.equals(audio.packet, new byte[3840]), "A mixed-route block leaked old samples.");
+        audio.append(960, true);
+        audio.encode(false, false, 0);
+        audio.confirmPacket();
+        audio.append(222, false);
+        audio.append(738, true);
+        audio.encode(true, false, 0);
+        audio.confirmPacket();
+        check(audio.channelStatus() == CHECKING, "Muted or unconfirmed audio provided evidence.");
+        block(audio, .25f, -.25f, 0);
+        check(audio.channelStatus() == STEREO, "Confirmed new input never reported stereo.");
+        audio.setRoute(-1);
+        duplicates(audio, 20);
+        check(audio.channelStatus() == CHECKING, "An unreported route inherited or inferred channels.");
+        audio.setRoute(4);
+        duplicates(audio, 19);
+        audio.setRoute(5);
+        duplicates(audio, 1);
+        check(audio.channelStatus() == CHECKING, "A new input inherited a partial mono run.");
+        StudioPcm nextPreset = new StudioPcm(Format.STEREO_FLOAT);
+        nextPreset.setRoute(5);
+        duplicates(nextPreset, 19);
+        check(nextPreset.channelStatus() == CHECKING, "New recorder inherited a previous preset's evidence.");
+
+        StudioPcm pcm = new StudioPcm(Format.STEREO_16);
+        pcm.setRoute(5);
+        Arrays.fill(pcm.pcm16, (short)4096);
+        for (int i = 0; i < 20; i++) {
+            pcm.append(960, true);
+            pcm.encode(true, true, 24);
+            pcm.confirmPacket();
+        }
+        check(pcm.channelStatus() == MONO, "PCM16 duplicate detection failed.");
+        pcm.pcm16[959]++;
+        pcm.append(960, true);
+        pcm.encode(true, false, 0);
+        pcm.confirmPacket();
+        check(pcm.channelStatus() == STEREO && decode(pcm)[959] == 4097 / 32768f,
+                "A one-step PCM16 difference was lost.");
     }
 
     private static void negotiation() {
@@ -176,10 +306,13 @@ public final class StudioPcmTest {
     public static void main(String[] args) throws Exception {
         stereo();
         fallbacks();
+        channelDetection();
+        channelRoutes();
         negotiation();
         monoCapture();
         setupSilence();
         System.out.println("PASS: bounded format retries, confirmed route loss and startup silence.");
         System.out.println("PASS: stereo wire format, partial reads, mute, route checks, explicit mono and mono fallbacks.");
+        System.out.println("PASS: automatic channel detection, route changes and lossless stereo restoration.");
     }
 }

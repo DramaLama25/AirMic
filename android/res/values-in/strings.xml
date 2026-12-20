@@ -70,7 +70,7 @@
     <string name="input_error">Mikrofon yang dipilih tidak tersedia. Hubungkan kembali atau pilih input lain di Setelan mikrofon.</string>
     <string name="mic_error">Mikrofon tidak tersedia. Izinkan akses mikrofon dan tutup aplikasi perekam lainnya.</string>
     <string name="busy">Ponsel lain sudah terhubung. Hentikan pengiriman audio di ponsel itu dan coba lagi.</string>
-    <string name="rejected">PC menolak koneksi. Pindai QR penyandingan yang sedang ditampilkan.</string>
+    <string name="rejected">PC menolak koneksi. Perbarui Studio di ponsel dan PC, lalu pindai kode QR penyandingan yang muncul di layar PC.</string>
     <string name="unprocessed">Tanpa pemrosesan</string>
     <string name="speech_input">Input suara</string>
     <string name="standard_input">Input standar</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (cadangan)</string>
     <string name="wide">Jangkauan lebar</string>
     <string name="app_stereo">Input aplikasi · Stereo · %1$s</string>
+    <string name="stereo_checking">Memeriksa stereo · %1$s</string>
+    <string name="duplicate_mono">Mono · kedua kanal sama · %1$s</string>
     <string name="app_mono">Input aplikasi · Mono di kedua kanal · %1$s</string>
     <string name="find_pc">Cari PC</string>
     <string name="usb_setup">Siapkan USB</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">Pastikan ID ini sama dengan yang muncul di PC, lalu masukkan PIN 8 digit dari PC.</string>
     <string name="pin_error">Gagal menyandingkan. Periksa ID dan PIN, lalu cari lagi.</string>
     <string name="mono_input">Input mono</string>
-    <string name="mono_help">Dalam mode mono, kedua kanal menerima suara yang sama. Nonaktifkan untuk menggunakan stereo jika tersedia.</string>
+    <string name="mono_help">Jika opsi ini nonaktif, Studio memeriksa apakah setiap mikrofon mendukung stereo. Jika kedua kanal sama, Studio mengirimkan audio mono yang sama ke keduanya. Aktifkan opsi ini untuk selalu menggunakan mono.</string>
+    <string name="stream_depth">Kedalaman bit audio yang dikirim</string>
+    <string name="stream_depth_help">Khusus untuk audio tanpa kompresi. Makin rendah kedalaman bit, makin sedikit data yang digunakan. Bitrate Opus tetap. Ponsel mungkin merekam dengan kedalaman bit yang berbeda.</string>
     <string name="opus_mode">Hemat data Wi-Fi (Opus)</string>
     <string name="opus_help">Opus mengompresi audio. Biarkan opsi ini nonaktif untuk mengirim audio tanpa kompresi. Matikan mikrofon sebelum mengubah setelan ini.</string>
     <string name="opus_unavailable">Koneksi Opus gagal. Periksa aplikasi di PC dan firewall, atau nonaktifkan Opus di Setelan mikrofon.</string>

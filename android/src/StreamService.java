@@ -45,11 +45,13 @@ public final class StreamService extends Service {
     volatile int gainDb;
     private volatile int sourceLabel;
     private volatile StudioPcm.Format captureFormat;
+    private volatile int channels;
     private volatile boolean wireless;
     private volatile boolean sourceFallback, sourceWide, routing;
     volatile String routed = "";
     private volatile long lastWrite, setupDeadline;
     private final Socket socket = new Socket();
+    private volatile Socket linkSocket;
     private final Handler main = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
     private long liveSince = -1;
@@ -106,6 +108,11 @@ public final class StreamService extends Service {
         }
     }
 
+    // Both UI and transport can read this without blocking the audio thread.
+    int channelStatus() {
+        return closing || routing ? StudioPcm.CHECKING : channels;
+    }
+
     String routeLabel(Context c) {
         String label = MicInput.label(c, routed);
         if (routing) return c.getString(R.string.connecting_input, label);
@@ -115,8 +122,11 @@ public final class StreamService extends Service {
         // receives, without claiming native precision or independent mics.
         String details = format.rate / 1000 + " kHz · " + (format.floating ? "Float32" : "PCM16");
         if (wireless) details += " · " + c.getString(R.string.opus_active);
-        return label + "\n" + c.getString(format.channels == 2 ? R.string.app_stereo :
-                R.string.app_mono, MicSettings.leftToRight(c, details));
+        int status = channelStatus();
+        int description = format.channels == 1 ? R.string.app_mono :
+                status == StudioPcm.MONO ? R.string.duplicate_mono :
+                status == StudioPcm.STEREO ? R.string.app_stereo : R.string.stereo_checking;
+        return label + "\n" + c.getString(description, MicSettings.leftToRight(c, details));
     }
 
     String sourceDescription(Context c) {
@@ -207,15 +217,36 @@ public final class StreamService extends Service {
         }
     };
 
+    private void monitorLink(Pairing target) {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT);
+        while (!closing) {
+            try (Socket link = new Socket()) {
+                linkSocket = link;
+                if (!closing) target.reportLink(link, this::channelStatus);
+                return;
+            } catch (IOException transientFailure) {
+                // A missing RTT reading must never end a working audio call.
+                if (!closing) SystemClock.sleep(2000);
+            } catch (GeneralSecurityException | RuntimeException unavailable) {
+                return;
+            } finally {
+                linkSocket = null;
+            }
+        }
+    }
+
     private void stream(Pairing target) {
         int error = R.string.lost;
         wireless = MicSettings.wireless(this);
-        try (SSLSocket tls = target.connect(socket, wireless)) {
+        try (SSLSocket tls = wireless ? target.connect(socket, true) : target.connectPcm(socket)) {
             if (wireless) {
                 try (OpusOutput opus = new OpusOutput(target, tls)) {
                     if (!closing) capture(opus);
                 }
-            } else if (!closing) capture(tls.getOutputStream());
+            } else if (!closing) {
+                capture(new PcmOutput(tls.getOutputStream(), this::channelStatus,
+                        () -> MicSettings.streamBits, rev -> !closing && controls.canSend(rev)));
+            }
         } catch (Pairing.Rejected e) {
             error = e.busy ? R.string.busy : wireless ? R.string.opus_unavailable : R.string.rejected;
         } catch (SSLHandshakeException | GeneralSecurityException e) {
@@ -318,10 +349,14 @@ public final class StreamService extends Service {
                                 SystemClock.elapsedRealtime());
                         setupDeadline = probe.deadline;
                         routing = true;
+                        channels = StudioPcm.CHECKING;
                         routed = choice.displayName();
                         sourceLabel = gainDb = 0;
                         level = 0;
                         captureFormat = null;
+                        // A fast reopen may finish before the setup timer ever
+                        // fires. Always break history on resume or route change.
+                        if (live) output.write(new byte[StudioPcm.PACKET_BYTES]);
                         try (StudioPcm.StartupSilence silence = new StudioPcm.StartupSilence(output,
                                 () -> main.post(() -> finishSession(R.string.lost)))) {
                             if (!begun) {
@@ -348,6 +383,7 @@ public final class StreamService extends Service {
         while (!closing && choice == MicInput.selected && preset.sameCapture(MicSettings.active)) {
             StudioPcm.Format format = probe.next(SystemClock.elapsedRealtime());
             if (format == null) throw new MicInput.Unavailable();
+            int opened = controls.revision();
             AudioRecord mic = openMic(preset.mode, input, format);
             if (mic == null) continue;
             try {
@@ -355,7 +391,7 @@ public final class StreamService extends Service {
                     if (closing) return;
                     activeRecorder = mic;
                 }
-                if (readFormat(input, choice, output, probe, silence, mic, format, preset)) return;
+                if (readFormat(input, choice, output, probe, silence, mic, format, preset, opened)) return;
             } finally {
                 synchronized (recorderLock) {
                     activeRecorder = null;
@@ -368,24 +404,15 @@ public final class StreamService extends Service {
     // False means this format failed before the selected route was confirmed.
     private boolean readFormat(MicInput input, InputChoice choice, OutputStream output,
                                StudioPcm.Probe probe, StudioPcm.StartupSilence silence,
-                               AudioRecord mic, StudioPcm.Format format, MicSettings preset) throws IOException {
+                               AudioRecord mic, StudioPcm.Format format, MicSettings preset,
+                               int revision) throws IOException {
         StudioPcm audio = new StudioPcm(format);
-        int revision = controls.revision();
         while (!closing && choice == MicInput.selected) {
             MicSettings settings = MicSettings.active;
             if (!preset.sameCapture(settings)) return true;
-            if (audio.offset() == 0) {
-                // Even a full mute cycle between two reads must discard
-                // the previous Bluetooth interpolation sample and gain.
-                int currentRevision = controls.revision();
-                if (revision != currentRevision) {
-                    audio.silence();
-                    // A quick mute cycle can finish between two recorder reads.
-                    // Explicitly break Opus history before the next live block.
-                    if (output instanceof OpusOutput) ((OpusOutput)output).resetHistory();
-                }
-                revision = currentRevision;
-            }
+            // Bind the entire recorder to the revision at open. During mute
+            // keep sending silence. On unmute discard the recorder's backlog.
+            if (controls.needsFreshRecorder(revision)) return true;
             // Nonblocking first reads let us try another format if the recorder
             // starts but returns no data or Android never selects the input.
             int readMode = probe.confirmed() ? AudioRecord.READ_BLOCKING : AudioRecord.READ_NON_BLOCKING;
@@ -417,6 +444,13 @@ public final class StreamService extends Service {
             }
             if (MicInput.SYSTEM.equals(input.name) || MicInput.LEGACY.equals(input.name))
                 routed = MicInput.describe(actual);
+            boolean changed = audio.setRoute(actual == null ? InputChoice.NO_ID : actual.getId());
+            channels = audio.channelStatus();
+            if (changed && !routing) {
+                // Android can move the system default without reopening.
+                audio.silence();
+                output.write(audio.packet);
+            }
             if (!audio.append(count, ready)) continue;
             if (routing) {
                 silence.close();
@@ -426,6 +460,7 @@ public final class StreamService extends Service {
                 routing = false;
                 if (!live) {
                     live = true;
+                    new Thread(() -> monitorLink(session), "AirMic link").start();
                     main.post(this::updateNotification);
                 }
             }
@@ -435,7 +470,14 @@ public final class StreamService extends Service {
             // on the socket cannot be withdrawn.
             boolean allowed = controls.canSend(revision);
             if (!allowed) audio.silence();
-            output.write(audio.packet);
+            if (output instanceof PcmOutput) {
+                allowed = ((PcmOutput)output).writeCaptured(audio.packet, revision, audio.proposedStatus());
+            } else {
+                output.write(audio.packet);
+            }
+            if (allowed) audio.confirmPacket();
+            else audio.silence();
+            channels = audio.channelStatus();
             level = allowed ? Math.max(audio.gain.peak, level * .9f) : 0;
             gainDb = audio.gain.gainDb;
             lastWrite = SystemClock.elapsedRealtime();
@@ -448,6 +490,8 @@ public final class StreamService extends Service {
         main.removeCallbacksAndMessages(null);
         new Thread(() -> {
             try { socket.close(); } catch (IOException ignored) { }
+            Socket link = linkSocket;
+            if (link != null) try { link.close(); } catch (IOException ignored) { }
             // Closing the socket cannot unblock AudioRecord.read. Stop on a
             // worker, and serialize against release in the recorder's finally.
             synchronized (recorderLock) {

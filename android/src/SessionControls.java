@@ -30,6 +30,14 @@ final class SessionControls {
         return (startRevision & 1) == 0 && startRevision == revision;
     }
 
+    // A recorder may have accumulated samples during a mute, even when
+    // both taps happened while a socket write was blocked. Never re-label
+    // buffered audio with a newer live revision.
+    boolean needsFreshRecorder(int opened) {
+        int now = revision;
+        return now != opened && (now & 1) == 0;
+    }
+
     String muteAction() {
         return (muted() ? UNMUTE : MUTE) + session + "." + revision;
     }

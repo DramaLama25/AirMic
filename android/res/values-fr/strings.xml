@@ -70,7 +70,7 @@
     <string name="input_error">Le micro choisi est indisponible. Rebranchez-le ou choisissez une autre entrée dans Réglages du micro.</string>
     <string name="mic_error">Micro indisponible. Autorisez l’accès au micro et fermez les autres applications d’enregistrement.</string>
     <string name="busy">Un autre téléphone est connecté. Arrêtez sa transmission et réessayez.</string>
-    <string name="rejected">Le PC a refusé la connexion. Scannez le QR d’association actuel.</string>
+    <string name="rejected">Le PC a refusé la connexion. Mettez à jour Studio sur le téléphone et le PC, puis scannez le QR code d’association affiché sur le PC.</string>
     <string name="unprocessed">Sans traitement</string>
     <string name="speech_input">Entrée vocale</string>
     <string name="standard_input">Entrée standard</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (solution de repli)</string>
     <string name="wide">Captation large</string>
     <string name="app_stereo">Entrée de l’appli · Stéréo · %1$s</string>
+    <string name="stereo_checking">Détection de la stéréo · %1$s</string>
+    <string name="duplicate_mono">Mono · canaux identiques · %1$s</string>
     <string name="app_mono">Entrée de l’appli · Mono sur les deux canaux · %1$s</string>
     <string name="find_pc">Chercher le PC</string>
     <string name="usb_setup">Configurer la connexion USB</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">Vérifiez que cet identifiant correspond à celui du PC, puis entrez le code PIN à 8 chiffres.</string>
     <string name="pin_error">Échec du jumelage. Vérifiez l’identifiant et le code PIN, puis relancez la recherche.</string>
     <string name="mono_input">Entrée mono</string>
-    <string name="mono_help">En mono, les deux canaux reçoivent le même son. Désactivez cette option pour utiliser la stéréo si elle est disponible.</string>
+    <string name="mono_help">Quand cette option est désactivée, Studio vérifie si chaque micro capte en stéréo. Si les canaux sont identiques, le même son mono est envoyé sur les deux. Activez cette option pour toujours utiliser le mono.</string>
+    <string name="stream_depth">Profondeur de bits du flux</string>
+    <string name="stream_depth_help">Pour le son non compressé. Moins il y a de bits par échantillon, moins vous consommez de données. Le débit d’Opus est fixe. Le téléphone peut enregistrer avec une précision différente.</string>
     <string name="opus_mode">Réduire le débit Wi-Fi (Opus)</string>
     <string name="opus_help">Opus compresse le son. Laissez cette option désactivée pour transmettre le son sans compression. Arrêtez le micro avant de la modifier.</string>
     <string name="opus_unavailable">La connexion avec Opus a échoué. Vérifiez l’appli sur le PC et le pare-feu, ou désactivez Opus dans les réglages du micro.</string>

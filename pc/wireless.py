@@ -100,6 +100,7 @@ def receive(app, phone, filters, peer):
         udp.setblocking(False)
         key = secrets.token_bytes(32)
         packets = PacketReader(key)
+        stats = app.stats
         audio = Playout(app, filters, decoder)
         phone.sendall(b"U" + app.control_key + key + udp.getsockname()[1].to_bytes(2, "big"))
         last_valid = time.monotonic()
@@ -136,10 +137,12 @@ def receive(app, phone, filters, peer):
                 # authenticate the next block with the new associated data.
                 revision = latest
                 packets.binding = secrets.token_bytes(16)
+                stats.restart_sequence()
                 phone.sendall(b"R" + packets.binding)
             message = packets.open(packet)
             if message is None:
                 continue
+            arrived = time.perf_counter()
             now = time.monotonic()
             if heartbeat is None:
                 if message[0] != 0:
@@ -167,3 +170,7 @@ def receive(app, phone, filters, peer):
             except ValueError:
                 # An authenticated but invalid Opus frame ends this call.
                 return
+            # Use the original authenticated sequence once per datagram.
+            # A playout reset can synthesize a gap, and FEC can publish two
+            # frames. Neither should alter the network loss measurement.
+            stats.packet(packets.highest, message[0], arrived)

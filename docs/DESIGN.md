@@ -9,7 +9,7 @@
 
 Each local WAV player starts with a three-block reserve. Its queue holds the newest ten blocks and expires audio at 100 ms. After a gap longer than 120 ms, monitor playback discards incomplete audio and resampling state. The meter reading falls to zero and the display fades.
 
-Changing PC mute or disconnecting the phone clears the receiver’s output queues. The receiver tags each incoming block when its first bytes arrive. A mute transition during the remaining read or filtering invalidates that block. The phone thread resets echo, the denoiser, low cut and gate before processing the next block. AirMic cannot recall samples already passed to Windows or a media player.
+Changing PC mute or disconnecting the phone clears the receiver’s output queues. The receiver tags each incoming block when its first bytes arrive. A mute transition during the remaining read or filtering invalidates that block. The receiver resets echo, the denoiser, low cut and gate before processing the next block. Android binds a recorder to the mute revision it opened under. Unmute starts a fresh recorder, including when both taps happened while a network write was blocked. A reset on the existing connection clears audio history on resume and route changes. A partial block crossing two input IDs is silenced. AirMic cannot recall samples already passed to Windows or a media player.
 
 ## On the wire
 
@@ -20,7 +20,9 @@ The phone pins the exact certificate before sending a request over TLS on TCP 48
 | Request | Reply |
 | --- | --- |
 | 32-character token followed by `U` | Opus mode. The reply contains `U`, 16 random control bytes, a fresh 32-byte audio key and a two-byte UDP port in network order. |
-| 32-character token followed by LF | `F` and 16 random binary bytes scoped to this audio connection. `B` means busy and `N` means denied. Legacy clients expect a different acknowledgment. |
+| Token, then ASCII X and a 16-byte marker consisting of `AirMic PCM v1` padded on the right with three spaces | Framed PCM. The receiver replies with X and 16 session control bytes. An old Studio receiver can reject the complete 49-byte message without reading audio. |
+| Token, then L and the 16-byte connection key | Optional link monitor. Only the current audio peer can open one. B means the previous monitor is closing and N means denied. |
+| 32-character token followed by LF | For earlier Studio clients using fixed stereo Float32, `F` and 16 random binary bytes scoped to this audio connection. `B` means busy and `N` means denied. Legacy clients expect a different acknowledgment. |
 | Token followed by `?`, `1` or `0` and the 16-byte connection key | Query, enable or disable PC noise reduction in a separate TLS session. Returns `1`, `0` or `N`. The key expires with the stream. |
 | `J` followed by 32 ASCII spaces | Nearby request. The PC returns `V` and six ASCII digits. Android sends `Y` on explicit confirmation. Windows can then approve and send `P` plus the 32-character token over this TLS connection. Rejection returns `N` or closes the connection. |
 | `P` followed by eight PIN digits padded on the right with 24 ASCII spaces | `P` and the ASCII token on success, otherwise `N`. A used PIN cannot be recovered by cancelling after submission. |
@@ -31,7 +33,28 @@ A nearby listing alone is untrusted. Tap it on the phone and verify **both** the
 
 **Find PC** broadcasts the first four QR fields on the selected subnet to UDP 48767 for at most 90 seconds. No token, PIN or audio is broadcast. Android listens for 12 seconds, checks the source address and shows the last 12 fingerprint digits in uppercase. Compare them on both screens before entering the PIN. A hostile network can send fake announcements. Five PIN attempts, expiration, cancellation, successful redemption or a new connection close the invitation.
 
-In uncompressed mode, the phone sends 480 interleaved stereo frames every 10 ms. Each channel uses a normalized little-endian Float32, left first. One block is 3,840 bytes and the stream is 384,000 bytes/s before overhead. The phone assembles partial reads, converts PCM16 if needed, duplicates mono sources and applies linked gain. See [StudioPcm](../android/src/StudioPcm.java). The capture format reported by Android cannot establish the converter's effective bit depth.
+### Studio 0.4 uncompressed streaming
+
+[StudioPcm](../android/src/StudioPcm.java) assembles partial reads and compares the two input channels before gain. A valid block needs at least one channel at or above 0.0005 RMS (about −66 dBFS) to count. Twenty consecutive active blocks with identical samples confirm mono. One active block with differing samples confirms stereo. Quiet blocks keep the previous status and interrupt the run of matching blocks. Status resets when the recorder or actual input changes. A one-channel recorder is mono from the start. The Android format cannot establish the physical converter’s precision.
+
+[PcmOutput](../android/src/PcmOutput.java) packs a one-byte header and 480 frames of little-endian audio every 10 ms. The high nibble gives the sample width in bytes, 2 for signed PCM16, 3 for packed signed PCM24 or 4 for Float32. Integer encoding rounds and clips normalized samples. The low nibble selects the payload.
+
+| Low nibble | Input status | Payload |
+| --- | --- | --- |
+| 0 | Checking | Two interleaved channels, left first |
+| 1 | Mono | One channel, duplicated on Windows |
+| 2 | Stereo | Two interleaved channels, left first |
+| 5 | Previously confirmed mono, but quiet samples differ | Both channels preserved |
+
+Bit 7 marks a reset. Clear it before decoding the width. This single-byte message has no payload and only accepts statuses 0 through 2. Mute and route changes send resets. Ordinary samples rounded to zero stay in the stream without flushing queued speech. The final revision check happens after packing and before the socket write. Windows [validates the header](../pc/pcm_stream.py) before reading a bounded payload. Width and layout can change at every frame boundary. The receiver also accepts older Studio Float32 blocks of 3,840 bytes with the original login.
+
+### Link measurements
+
+The Android monitor connects over separate pinned TLS after the first live input. [LinkStats](../pc/link_stats.py) measures a round trip on the PC’s monotonic clock roughly once a second. Each request is ASCII Q and four random bytes. The phone echoes ASCII L, the same four bytes and one binary channel status (0, 1 or 2). The response deadline is 1.5 s. Current framed PCM status takes precedence over that hint. Hints expire after three seconds. Losing the monitor leaves audio running. The result includes control transport and phone scheduling time and excludes audio buffers, processing and output.
+
+For Opus, count missing authenticated sequence positions over five seconds before redundant frame recovery. A late datagram cannot undo a gap after a newer one was accepted. Initial setup silence and gaps due to a PC unmute key change are excluded. Suppress stale loss after 500 ms without usable packets. The uncompressed TCP transport exposes no equivalent figure.
+
+### Windows output
 
 The PC reassembles split reads. With all filters disabled and 0 dB gain, valid normalized samples pass unchanged to the local IEEE Float WAV. The virtual USB input converts once to signed integer PCM32. AEC uses 16-bit samples internally. Noise suppression and limiting change the signal. See [USB framing](DRIVER.md#what-runs-locally) and the [DeepFilterNet worker](../experiments/denoise/README.md).
 

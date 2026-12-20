@@ -13,7 +13,17 @@ public final class OpusProbe {
         Pairing pair = new Pairing(qr);
         try (Socket socket = new Socket();
              SSLSocket tls = pair.connect(socket, true);
-             OpusOutput output = new OpusOutput(pair, tls)) {
+             OpusOutput output = new OpusOutput(pair, tls);
+             Socket link = new Socket()) {
+            Thread monitor = new Thread(() -> {
+                try {
+                    pair.reportLink(link, () -> 2);
+                } catch (Exception e) {
+                    if (!link.isClosed()) throw new AssertionError(e);
+                }
+            });
+            monitor.setDaemon(true);
+            monitor.start();
             long start = System.nanoTime();
             for (int i = 0; i < 245; i++) {
                 ByteBuffer pcm = ByteBuffer.allocate(3840).order(ByteOrder.LITTLE_ENDIAN);

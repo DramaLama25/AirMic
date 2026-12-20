@@ -62,7 +62,7 @@ def main():
                 # The emulator's host alias tunnels to the PC's loopback.
                 # Supply the temporary credential on stdin, never in arguments.
                 qr = pc.pair.replace("127.0.0.1", "10.0.2.2")
-                blocks = []
+                blocks, readings = [], []
                 with ThreadPoolExecutor(1) as pool:
                     run = pool.submit(shell, "dalvikvm", "-Djava.library.path=" + place, "-cp",
                                       ":".join(files[:2]), "local.airmic.phone.OpusProbe",
@@ -72,6 +72,7 @@ def main():
                     while not run.done() or not frames.empty():
                         try:
                             blocks.append(frames.get(timeout=.1))
+                            readings.append(pc.stats.snapshot())
                         except queue.Empty:
                             continue
                         if len(blocks) == 30:
@@ -87,7 +88,9 @@ def main():
                 check_stereo(b"".join(blocks[132:211]), (1500, 1000), b"", False, "Android swapped")
                 if any(b != SILENCE for b in blocks[33:53] + blocks[108:115] + blocks[230:237]):
                     raise AssertionError("Unexpected sound during silence")
-                print(f"PASS: {len(blocks)} Android Opus frames including startup and silence.")
+                if not any(ch == 2 and rtt is not None and loss is not None for ch, rtt, loss in readings):
+                    raise AssertionError("Missing Opus channel, RTT or loss telemetry")
+                print(f"PASS: Opus telemetry and {len(blocks)} Android Opus frames including startup and silence.")
         finally:
             shell("rm", "-f", *files)
             shell("rmdir", place)

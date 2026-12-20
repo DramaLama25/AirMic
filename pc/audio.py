@@ -139,7 +139,7 @@ class Filters:
         self._stop_worker()
         self.reset()
 
-    def process(self, block):
+    def process(self, block, *, reset_silence=True):
         settings = self.controls
         if len(block) != len(SILENCE):
             raise ValueError("Expected 10 ms of stereo Float32 audio")
@@ -150,9 +150,9 @@ class Filters:
             self._stop_worker()
             settings.deep_filter_error = ""
 
-        # Reset on *input* silence. An echo canceller can emit silence on
-        # its own during startup and needs to see the next block to adapt.
-        if settings.muted or block == SILENCE:
+        # Legacy streams use digital silence to signal mute. Framed PCM
+        # carries a reset marker so quiet samples may safely round to zero.
+        if settings.muted or (reset_silence and block == SILENCE):
             self.reset()
             return SILENCE
 

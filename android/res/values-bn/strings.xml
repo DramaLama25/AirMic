@@ -70,7 +70,7 @@
     <string name="input_error">বেছে নেওয়া মাইকটি পাওয়া যাচ্ছে না। আবার সেটি যুক্ত করুন বা “মাইকের সেটিংস” থেকে অন্য ইনপুট বেছে নিন।</string>
     <string name="mic_error">মাইক ব্যবহার করা যাচ্ছে না। মাইক ব্যবহারের অনুমতি দিন এবং অন্য যেসব অ্যাপ রেকর্ড করছে সেগুলো বন্ধ করুন।</string>
     <string name="busy">অন্য একটি ফোন আগে থেকেই যুক্ত আছে। সেই ফোনে মাইক বন্ধ করে আবার চেষ্টা করুন।</string>
-    <string name="rejected">কম্পিউটার সংযোগের অনুরোধ গ্রহণ করেনি। এখন যে পেয়ারিংয়ের QR কোডটি দেখা যাচ্ছে সেটি স্ক্যান করুন।</string>
+    <string name="rejected">কম্পিউটার সংযোগের অনুরোধ গ্রহণ করেনি। ফোন আর কম্পিউটার দুটোতেই Studio আপডেট করুন। তারপর কম্পিউটারের স্ক্রিনে দেখানো পেয়ারিং QR কোডটি স্ক্যান করুন।</string>
     <string name="unprocessed">প্রসেসিং ছাড়া</string>
     <string name="speech_input">স্পিচ ইনপুট</string>
     <string name="standard_input">স্ট্যান্ডার্ড ইনপুট</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (বিকল্প)</string>
     <string name="wide">দূর থেকেও শব্দ নেয়</string>
     <string name="app_stereo">অ্যাপের ইনপুট · স্টেরিও · %1$s</string>
+    <string name="stereo_checking">স্টেরিও যাচাই চলছে · %1$s</string>
+    <string name="duplicate_mono">মোনো · দুই চ্যানেলেই একই শব্দ · %1$s</string>
     <string name="app_mono">অ্যাপের ইনপুট · দুই চ্যানেলেই মোনো · %1$s</string>
     <string name="find_pc">কম্পিউটার খুঁজুন</string>
     <string name="usb_setup">ইউএসবি সেট আপ করুন</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">কম্পিউটারের স্ক্রিনে একই আইডি আছে কি না দেখে ৮ সংখ্যার পিন দিন।</string>
     <string name="pin_error">সংযোগ হয়নি। আইডি ও পিন যাচাই করে আবার খুঁজুন।</string>
     <string name="mono_input">মোনো ইনপুট</string>
-    <string name="mono_help">মোনোতে দুই চ্যানেলেই একই শব্দ শোনা যায়। স্টেরিও সুবিধা থাকলে তা ব্যবহার করতে এই অপশনটি বন্ধ রাখুন।</string>
+    <string name="mono_help">এই অপশন বন্ধ থাকলে Studio প্রতিটি মাইকে স্টেরিও আছে কি না যাচাই করে। দুই চ্যানেলের শব্দ এক হলে দুটোতেই একই মোনো অডিও পাঠায়। সব সময় মোনো ব্যবহার করতে এই অপশন চালু করুন।</string>
+    <string name="stream_depth">স্ট্রিমের বিট ডেপথ</string>
+    <string name="stream_depth_help">শুধু আনকমপ্রেসড অডিওর জন্য। বিট ডেপথ কমালে ডেটা কম লাগে। Opus-এর বিটরেট নির্দিষ্ট। ফোন অন্য বিট ডেপথে রেকর্ড করতে পারে।</string>
     <string name="opus_mode">ওয়াই-ফাইতে কম ডেটা ব্যবহার করুন (Opus)</string>
     <string name="opus_help">Opus অডিও কমপ্রেস করে। কমপ্রেস না করে অডিও পাঠাতে এই অপশনটি বন্ধ রাখুন। সেটিং বদলানোর আগে মাইক বন্ধ করুন।</string>
     <string name="opus_unavailable">Opus দিয়ে সংযোগ করা যায়নি। কম্পিউটারের অ্যাপ ও ফায়ারওয়াল পরীক্ষা করুন অথবা মাইকের সেটিংসে Opus বন্ধ করুন।</string>

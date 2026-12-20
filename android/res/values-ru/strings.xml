@@ -70,7 +70,7 @@
     <string name="input_error">Выбранный микрофон недоступен. Подключите его заново или выберите другой вход в настройках микрофона.</string>
     <string name="mic_error">Микрофон недоступен. Разрешите доступ к нему и закройте другие приложения для записи звука.</string>
     <string name="busy">Уже подключён другой телефон. Остановите на нём передачу звука и повторите попытку.</string>
-    <string name="rejected">ПК отклонил подключение. Отсканируйте текущий QR-код для подключения.</string>
+    <string name="rejected">ПК отклонил подключение. Обновите Studio на телефоне и компьютере, затем отсканируйте QR-код для подключения с экрана ПК.</string>
     <string name="unprocessed">Без обработки</string>
     <string name="speech_input">Речевой вход</string>
     <string name="standard_input">Стандартный вход</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (резервный)</string>
     <string name="wide">Широкий угол захвата</string>
     <string name="app_stereo">Вход приложения · Стерео · %1$s</string>
+    <string name="stereo_checking">Проверка стерео · %1$s</string>
+    <string name="duplicate_mono">Моно · каналы совпадают · %1$s</string>
     <string name="app_mono">Вход приложения · Моно в обоих каналах · %1$s</string>
     <string name="find_pc">Найти ПК</string>
     <string name="usb_setup">Настроить подключение по USB</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">Убедитесь, что на компьютере тот же код, и введите восьмизначный PIN с его экрана.</string>
     <string name="pin_error">Не удалось подключиться. Проверьте код и PIN, затем повторите поиск.</string>
     <string name="mono_input">Монозвук на входе</string>
-    <string name="mono_help">В режиме моно звук в обоих каналах одинаковый. Выключите этот режим, чтобы использовать стерео, если микрофон его поддерживает.</string>
+    <string name="mono_help">По умолчанию Studio проверяет, записывает ли выбранный микрофон стереозвук. Если сигналы совпадают, в оба канала передаётся один и тот же монозвук. Включите этот режим, чтобы всегда использовать моно.</string>
+    <string name="stream_depth">Разрядность потока</string>
+    <string name="stream_depth_help">Только для звука без сжатия. Чем меньше разрядность, тем ниже расход трафика. У Opus фиксированный битрейт. Телефон может записывать звук с другой разрядностью.</string>
     <string name="opus_mode">Экономить трафик Wi-Fi (Opus)</string>
     <string name="opus_help">Opus сжимает звук. Оставьте эту опцию выключенной для передачи без сжатия. Чтобы изменить настройку, остановите микрофон.</string>
     <string name="opus_unavailable">Не удалось подключиться по Opus. Проверьте приложение на ПК и брандмауэр или отключите Opus в настройках микрофона.</string>

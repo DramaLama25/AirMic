@@ -1,4 +1,4 @@
-# AirMic Studio 0.3.2 for Windows and 0.3 for Android
+# AirMic Studio 0.4 for Windows and Android
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
@@ -9,7 +9,7 @@ Use your phone as a stereo microphone in Windows, or send a live audio stream to
 ## First connection
 
 1. Close the other Windows receiver and open **AirMic-Studio.exe**. Python is bundled. Use a trusted private network. The receiver starts in stream-only mode and does not play through your speakers.
-2. If Studio 0.3 is already on your phone, keep it. Otherwise choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
+2. Update both sides to **Studio 0.4**. The new uncompressed format needs the new Windows receiver. Choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
 3. Put both devices on the same home network. Ethernet on the PC works too. For a wired connection, use a USB data cable, tap **Set up USB**, turn on Android USB tethering, then choose the new network in the Windows receiver. Tethering may use mobile data. Android USB debugging is unnecessary.
 4. Tap the nearby PC shown in Studio. Check the entire 12-character PC ID and six-digit code on **both** screens. If they match, tap **OK** on Android, then **Allow** on Windows within 30 seconds. Decline any unexpected or mismatched request. You can also scan the pairing QR inside Studio.
 5. On the phone tap **Start microphone** and allow microphone access. Check the phone meter and the format displayed while live. Pairing alone never starts a recording.
@@ -34,17 +34,35 @@ Keep the default buffering for calls. For experiments, launch `AirMic-Studio.exe
 
 ## Wi-Fi, mono and shortcuts in Studio 0.2
 
-- **Use less Wi-Fi data (Opus)** is in **Mic settings**. Stop the mic first, change the switch, then start again. Opus trades some detail for lower bandwidth. It keeps two channels and sends a second copy of the preceding frame to recover a single lost packet. At steady levels the encrypted UDP payload is about 276 kbit/s including recovery, roughly 91% less than uncompressed audio. IP and link overhead vary. If UDP fails, use the uncompressed setting. Studio does not fall back silently.
-- **Mono input** requests one channel from Android and sends matching sound to both sides. Try this if one side of the phone sounds better in calls, or the stereo driver is unreliable. Turn it off to try stereo again. Bluetooth call audio remains mono.
+- **Use less Wi-Fi data (Opus)** is in **Mic settings**. Stop the mic first, change the switch, then start again. Opus trades some detail for lower bandwidth. It keeps two channels and sends a second copy of the preceding frame to recover a single lost packet. At steady levels the encrypted UDP payload is about 276 kbit/s including recovery, roughly 91% less than uncompressed stereo Float32. IP and link overhead vary. If UDP fails, use the uncompressed setting. Studio does not fall back silently.
+- **Mono input** requests one channel from Android and sends matching sound to both sides. Try this if one side of the phone sounds better in calls, or the stereo driver is unreliable. Leave it off for automatic detection. Bluetooth call audio remains mono.
 - Tap **Setup help** for pairing and input guidance. The live notification includes elapsed time, mute and stop. Android 16 can promote it to a Live Update at the system’s discretion.
 - To add the tile, edit Android Quick Settings and choose **AirMic Studio**. To add the widget, long-press an empty area of the home screen and choose **Widgets → AirMic Studio**. After pairing, allow the microphone and notifications. Use the tile to start, then tap it again to see mute and stop. The widget has direct controls. Start and unmute require an unlocked phone. When pairing or permissions have expired, open Studio to reconnect. The pairing secret stays in memory and expires if Android ends the process.
 - Changing the PC network or reopening the receiver changes its identity. Pair again on the phone before starting. Closing a shortcut leaves an active recording running. Swiping the main app away stops it.
+
+## Stream bit depth and connection readings
+
+In **Mic settings**, leave **Use less Wi-Fi data (Opus)** off and scroll to **Stream bit depth**. You can switch during a call. The phone remembers the setting. Opus uses its own bitrate and disables the picker.
+
+| Stream setting | Stereo payload | Mono payload | When to use it |
+| --- | ---: | ---: | --- |
+| Float32 (default) | 3.072 Mbit/s | 1.536 Mbit/s | Keep the sample precision delivered by the capture and gain stages. |
+| PCM24 | 2.304 Mbit/s | 1.152 Mbit/s | Keep fine detail while saving 25% of the audio data. |
+| PCM16 | 1.536 Mbit/s | 0.768 Mbit/s | Halve the audio data for calls. Very quiet sounds can round to zero. |
+
+These figures exclude framing, encryption and network overhead. Studio omits a duplicate channel only when every pair of samples in a mono block matches. It sends both sides while checking and whenever they differ. Lower bit depths can ease congestion. Each live audio block still spans 10 ms, so a lower setting alone cannot guarantee less delay.
+
+The footer on Windows shows the **stream** format. The input label on Android shows what Android delivered to Studio. Selecting PCM24 cannot restore detail missing from a 16-bit source.
+
+- **Round trip** measures how long a small request takes to reach the phone and return on a separate encrypted connection. It includes the phone’s response time. Microphone capture, codec, filtering, playout and calling-app delays are outside that measurement.
+- **Packet loss** shows missing Opus packets over the last five seconds, before recovery. Late packets that missed their place count as lost. Recovered sound can still play. The dash with **TCP** means the uncompressed connection handles retransmission internally. Studio cannot count those losses.
+- A dash also appears while waiting for a fresh reading. An expired reading or a missing measurement connection never stops the audio.
 
 ## Choose a sound
 
 | Use | Starting point |
 | --- | --- |
-| Stereo, instruments or ambience | Select **Natural**, set manual gain to 0 dB and turn off **Noise reduction** and **Low cut**. Leave echo cancellation and noise gate off. Set your recording app to stereo at 48 kHz. |
+| Stereo, instruments or ambience | Try **Natural** or **Standard** with **Mono input** off. Set manual gain to 0 dB and turn off **Noise reduction** and **Low cut**. Leave echo cancellation and noise gate off. Set your recording app to stereo at 48 kHz. |
 | Talking from a desk | Try **Hands-free** with **Auto level**. Aim for peaks around −12 to −6 dB. If the room gets too loud, lower the boost or switch to manual gain. |
 | Wired headset, USB mic or earbuds | Connect to Android, open **Mic settings → Input**, then select the device. Check the live route. Bluetooth headset microphones usually use a mono call profile. |
 | Fans and keyboard noise | Keep **Noise reduction** on. Choose **DeepFilterNet** for speech or **RNNoise** for less delay. Both process the two channels separately on the PC. |
@@ -53,19 +71,30 @@ Keep the default buffering for calls. For experiments, launch `AirMic-Studio.exe
 
 Studio starts with **Noise reduction** and **90 Hz Low cut** on. The Windows bundle selects DeepFilterNet3. Builds without the model use RNNoise. Echo cancellation and noise gate start off. You can change these settings during a call. Reconnecting the phone keeps your choices until you close the receiver. The menu shows RNNoise alongside DeepFilterNet while the model loads. An exclamation mark means RNNoise has taken over after an error or sustained delay. Switch noise reduction off and back on to retry. The model adds about 30 ms of delay in synthetic tests, on top of buffering and network latency. See [model and build notes](../experiments/denoise/README.md).
 
-Phone mute keeps capture running and sends silence. PC mute silences receiver outputs while the phone still transmits. **Stop** releases the phone mic. Choose stream-only or close Studio on Windows to disconnect the virtual input. To return to the original app, close Studio on both devices and pair the original apps again.
+Phone mute keeps capture running and sends silence. Unmuting reopens the recorder to discard buffered samples, which may cause a brief pause. PC mute silences receiver outputs while the phone still transmits. **Stop** releases the phone mic. Choose stream-only or close Studio on Windows to disconnect the virtual input. To return to the original app, close Studio on both devices and pair the original apps again.
 
 ## What stereo and 32-bit mean
 
 Android first tries stereo Float32, then stereo PCM16, mono Float32 and mono PCM16 on ordinary routes. A mono route feeds both channels. The live label describes the format Android delivers to the app. A phone can duplicate one mic across channels, resample, apply its own processing or convert lower-resolution samples to float. Bluetooth has a separate mono path. No software can reconstruct information missing at the source.
 
-In its default mode Studio sends 480 frames of interleaved Float32 every 10 ms over pinned TLS. That uses about **3.07 Mbit/s** before overhead. The local WAV is also Float32. The USB helper converts once to signed 32-bit PCM. The first Float32-only USB descriptor produced no recording input on the test PC. With PCM32, two shared Windows clients read stereo Float32 simultaneously and an exclusive client read native stereo PCM32. Windows or a calling app can still change format, apply effects or downmix voice to mono.
+With **Mono input** off, Studio checks each microphone and preset as you use it. Speak while **Checking…** appears. About 200 ms of consecutive active, identical channels confirms mono. A difference in an active block restores stereo immediately. Silence alone never decides the mode. **Mono input** explicitly requests one channel and overrides detection. Windows keeps a two-channel endpoint so calls can continue through these changes.
+
+On one phone with **Mono input** off, **Standard** delivered distinct samples in 1,392 of 1,400 Windows blocks. **Natural** with the speech fallback and **Hands-free** each produced identical channels in all 1,200 blocks checked per mode. These observations apply to that phone and route. Other models and external mics can behave differently. Distinct samples alone cannot prove that the phone uses two separate physical microphones.
+
+The local WAV remains Float32 regardless of stream depth. The USB helper converts once to signed 32-bit PCM. The first Float32-only USB descriptor produced no recording input on the test PC. With PCM32, two shared Windows clients read stereo Float32 simultaneously and an exclusive client read native stereo PCM32. Windows or a calling app can still change format, apply effects or downmix voice to mono.
 
 ## What was checked
 
-- A Java client using the Android encoder and Windows receiver exchanged 4,800 synthetic stereo frames over encrypted loopback. Every unfiltered sample matched, including detail below a 16-bit step. FFmpeg decoded the local WAV stream.
+### Studio 0.4
+
+- The signed APK on an Android 15 emulator paired with an isolated Windows receiver. Live PCM16, PCM24 and Float32 changes, mute, resume and stop kept the same session until disconnect. The APK’s Opus test sent separate tones, swapped channels and exercised mute, loss reporting and round-trip readings. The Windows test used a loopback connection with no physical audio device. Emulator timings cannot predict your Wi-Fi delay.
+- Automated checks cover missing and late Opus packets, short outages, stale readings, split PCM frames, quick mute cycles, mixed input routes and very quiet samples that round to zero. The actual Windows audio endpoint on this build still needs a fresh test with a physical phone.
+- A Java client using the Android encoder and Windows receiver exchanged 4,800 synthetic stereo frames over encrypted loopback. Every unfiltered Float32 sample matched, including detail below a 16-bit step. The same test switched between mono and stereo at all three stream depths and verified a round-trip reading.
+
+### Earlier Studio hardware checks
+
 - On the Windows test PC, independent 1,000 Hz and 1,500 Hz signals stayed on the correct channels, including after a swap. Both shared clients and the exclusive client detected sub-16-bit tones. The exclusive test matched full 10 ms PCM32 blocks. Mute, digital silence and disconnect produced silence. Closing the helper removed the input and left all default audio roles unchanged.
-- The packaged EXE passed a separate test using its own pairing QR. A synthetic sender enabled the embedded DeepFilterNet worker through the phone controls, disabled it and reconnected. Both shared and exclusive capture passed again. In a separate phase the APK’s own native encoder sent synthetic Opus audio through this EXE into two simultaneous Windows recording clients. Both captured distinct tones before and after the channel swap. No physical microphone or speaker was used.
+- FFmpeg decoded the local WAV stream. The packaged EXE passed a separate test using its own pairing QR. A synthetic sender enabled the embedded DeepFilterNet worker through the phone controls, disabled it and reconnected. Both shared and exclusive capture passed again. In a separate phase the APK’s own native encoder sent synthetic Opus audio through this EXE into two simultaneous Windows recording clients. Both captured distinct tones before and after the channel swap. No physical microphone or speaker was used.
 - The Android 15 emulator paired using a forwarded discovery announcement and PIN. Studio 0.3 also paired with a forwarded nearby reply, verified matching codes and dismissed a pending comparison on early PC decline. The broadcast path on a real phone network remains unverified. Separate tests verified the official driver download and its signature. Setup, cancellation and pending restart were simulated. The test PC already had the driver, so the new installer flow was not run live. An emulator-only test exercised the APK’s actual x86_64 Opus encoder over UDP with swapped tones, PC mute, resume and silence. Windows tests cover duplicate, reordered, missing and stale datagrams. The Android app also started and stopped a session from the Quick Settings tile. The notification timer was active. The home-screen widget passed start, mute, unmute and stop checks on Android 15. Android 16 notification promotion and ARM performance remain unverified. Host tests cover wrong PINs, cancellation, stale controls, unsupported formats and lost routes. The model and filter checks use synthetic input.
 
 ### Windows timing sample
@@ -79,10 +108,10 @@ The packaged 0.3 EXE received uncompressed synthetic audio locally with voice fi
 
 The shorter starting reserve did **not** improve measured delay on the test PC. The two shared clients ran together. The exclusive client ran separately. These measurements include Windows client buffering and exclude the phone, Wi-Fi, speech filters and call software. Expect variation between runs and computers. The [hardware test](DRIVER.md#reproduce-the-private-test) uses a high-resolution clock. Earlier timings made with the coarse Windows tick counter have been discarded.
 
-**Still to check on your phone.** Place a sound near opposite ends in turn, then compare the left and right meters in a stereo recorder. Repeat with an external stereo mic if available. Check the active input, lock screen, mute and reconnect. Neither app can certify the physical converter's precision. Phone acoustics, real-network delay and dropouts remain unmeasured.
+**Check your own inputs.** Place a sound near opposite ends in turn, then compare the left and right meters in a stereo recorder. Repeat with an external stereo mic if available. Check the active input, lock screen, mute and reconnect. Neither app can certify the physical converter's precision. Phone acoustics, real-network delay and dropouts remain unmeasured.
 
 ## Comparison and scope
 
-[Micstream's site](https://micstream.io/) describes 48 kHz Float32 delivery to Windows and PC-side DeepFilterNet. Its [Android listing](https://play.google.com/store/apps/details?id=com.totech.phoneasmic) describes Opus, UDP and packet loss recovery. Studio implements the Android-to-Windows workflow independently. With the voice filters off and gain at 0 dB, the uncompressed TLS stream preserves the phone’s samples exactly. The optional [Opus](https://opus-codec.org/) mode uses authenticated UDP with redundant frames. The two apps can use different buffering and loss-recovery strategies. No competitor code was used. Studio offers nearby discovery and guided setup of an existing signed USB/IP client. The input lasts while the USB route is selected. Micstream uses a dedicated driver. Studio has no direct comparison of phone-to-app latency, iOS app or Linux receiver.
+[Micstream's site](https://micstream.io/) describes 48 kHz Float32 delivery to Windows and PC-side DeepFilterNet. Its [Android listing](https://play.google.com/store/apps/details?id=com.totech.phoneasmic) describes Opus, UDP and packet loss recovery. Studio implements the Android-to-Windows workflow independently. With the voice filters off and gain at 0 dB, the Float32 TLS stream preserves the phone’s samples exactly. The optional [Opus](https://opus-codec.org/) mode uses authenticated UDP with redundant frames. The two apps can use different buffering and loss-recovery strategies. No competitor code was used. Studio offers nearby discovery and guided setup of an existing signed USB/IP client. The input lasts while the USB route is selected. Micstream uses a dedicated driver. Studio has no direct comparison of phone-to-app latency, iOS app or Linux receiver.
 
 See [the protocol](DESIGN.md), [build instructions](../BUILD.md) and [USB test and rollback](DRIVER.md). OpenAI Codex generated the implementation, tests, translations and documentation under the direction of [DramaLama25](https://github.com/DramaLama25). Third-party libraries and models retain their own licenses.

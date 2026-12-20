@@ -70,7 +70,7 @@
     <string name="input_error">所选麦克风不可用。请重新连接，或在“麦克风设置”中选择其他输入。</string>
     <string name="mic_error">麦克风不可用。请允许使用麦克风，并关闭其他正在录音的应用。</string>
     <string name="busy">已有另一部手机连接。请先在那部手机上点按“停止”，然后重试。</string>
-    <string name="rejected">电脑拒绝了连接。请扫描当前显示的配对二维码。</string>
+    <string name="rejected">电脑拒绝了连接。请先更新手机和电脑上的 Studio，再扫描电脑上当前显示的配对二维码。</string>
     <string name="unprocessed">未经处理</string>
     <string name="speech_input">语音输入</string>
     <string name="standard_input">标准输入</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s（备用）</string>
     <string name="wide">宽范围拾音</string>
     <string name="app_stereo">应用输入 · 立体声 · %1$s</string>
+    <string name="stereo_checking">正在检测立体声 · %1$s</string>
+    <string name="duplicate_mono">单声道 · 左右声道相同 · %1$s</string>
     <string name="app_mono">应用输入 · 单声道（左右声道相同） · %1$s</string>
     <string name="find_pc">查找电脑</string>
     <string name="usb_setup">设置 USB 连接</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">确认此编号与电脑上显示的一致，然后输入电脑上的 8 位 PIN 码。</string>
     <string name="pin_error">配对失败。请核对编号和 PIN 码，然后重新查找电脑。</string>
     <string name="mono_input">单声道输入</string>
-    <string name="mono_help">开启后，左右声道的声音相同。关闭后，设备支持时会优先使用立体声。</string>
+    <string name="mono_help">关闭此选项，Studio 就会自动检测每个麦克风的立体声输入。如果左右声道相同，两个声道会共用同一路单声道信号。开启后始终使用单声道。</string>
+    <string name="stream_depth">传输位深</string>
+    <string name="stream_depth_help">仅适用于未压缩音频。位深越低，流量消耗越少。Opus 使用固定码率。手机录音时的实际位深可能与此不同。</string>
     <string name="opus_mode">节省 Wi-Fi 流量（Opus）</string>
     <string name="opus_help">Opus 会压缩音频。如需传输未压缩的音频，请保持关闭。更改此设置前请先停止使用麦克风。</string>
     <string name="opus_unavailable">Opus 连接失败。请检查电脑上的应用和防火墙设置，或在“麦克风设置”中关闭 Opus。</string>

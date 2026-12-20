@@ -70,7 +70,7 @@
     <string name="input_error">Selected mic unavailable. Reconnect it or choose another input in Mic settings.</string>
     <string name="mic_error">Microphone unavailable. Allow mic access and close other recording apps.</string>
     <string name="busy">Another phone is connected. Stop it and try again.</string>
-    <string name="rejected">PC declined the connection. Scan the current pairing QR code.</string>
+    <string name="rejected">The PC declined the connection. Update Studio on your phone and PC, then scan the pairing QR code shown on the PC.</string>
     <string name="unprocessed">Unprocessed</string>
     <string name="speech_input">Speech input</string>
     <string name="standard_input">Standard input</string>
@@ -78,6 +78,8 @@
     <string name="fallback_input">%1$s (fallback)</string>
     <string name="wide">Wide pickup</string>
     <string name="app_stereo">App input · Stereo · %1$s</string>
+    <string name="stereo_checking">Checking stereo · %1$s</string>
+    <string name="duplicate_mono">Mono · identical channels · %1$s</string>
     <string name="app_mono">App input · Mono on both channels · %1$s</string>
     <string name="find_pc">Find PC</string>
     <string name="usb_setup">Set up USB</string>
@@ -92,7 +94,9 @@
     <string name="pin_instruction">Check that this ID matches the PC, then enter its 8-digit PIN.</string>
     <string name="pin_error">Couldn’t pair. Check the ID and PIN, then try Find PC again.</string>
     <string name="mono_input">Mono input</string>
-    <string name="mono_help">Mono sends the same sound to both channels. Turn it off to use stereo when available.</string>
+    <string name="mono_help">Leave this off to let Studio check each mic for stereo. If the channels match, Studio sends the same mono audio to both. Turn it on to always use mono.</string>
+    <string name="stream_depth">Stream bit depth</string>
+    <string name="stream_depth_help">For uncompressed audio. Lower bit depths use less data. Opus uses a fixed bitrate. Your phone may record at a different bit depth.</string>
     <string name="opus_mode">Use less Wi-Fi data (Opus)</string>
     <string name="opus_help">Opus compresses audio. Leave it off for uncompressed sound. Stop the mic before changing this setting.</string>
     <string name="opus_unavailable">Opus connection failed. Check the PC app and firewall, or turn off Opus in Mic settings.</string>

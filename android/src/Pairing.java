@@ -5,6 +5,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.security.cert.*;
+import java.util.function.IntSupplier;
 import java.util.regex.*;
 import javax.net.ssl.*;
 
@@ -92,18 +93,60 @@ final class Pairing {
     }
 
     SSLSocket connect(Socket socket, boolean wireless) throws IOException, GeneralSecurityException {
+        return connect(socket, wireless ? 'U' : 'F');
+    }
+
+    SSLSocket connectPcm(Socket socket) throws IOException, GeneralSecurityException {
+        return connect(socket, 'X');
+    }
+
+    private SSLSocket connect(Socket socket, char mode) throws IOException, GeneralSecurityException {
         controlKey = null;
         SSLSocket tls = secure(socket);
         byte[] auth = password.clone();
-        if (wireless) auth[32] = 'U';
+        if (mode != 'F') auth[32] = (byte)mode;
+        if (mode == 'X') {
+            // Complete a 49-byte control message even for a pre-0.4 PC. It
+            // will explicitly decline, never treating framed PCM as Float32.
+            auth = java.util.Arrays.copyOf(auth, 49);
+            byte[] marker = "AirMic PCM v1   ".getBytes(StandardCharsets.US_ASCII);
+            System.arraycopy(marker, 0, auth, 33, marker.length);
+        }
         tls.getOutputStream().write(auth);
         int reply = tls.getInputStream().read();
         // A legacy 'Y' receiver would interpret float bytes as loud PCM16.
-        if (reply != (wireless ? 'U' : 'F')) throw new Rejected(reply == 'B');
+        if (reply != mode) throw new Rejected(reply == 'B');
         byte[] key = new byte[16];
         new DataInputStream(tls.getInputStream()).readFully(key);
         controlKey = key;
         return tls;
+    }
+
+    // A separate pinned connection lets the PC measure a round trip without
+    // inserting probes into the audio stream or blocking a capture callback.
+    void reportLink(Socket socket, IntSupplier channels) throws IOException, GeneralSecurityException {
+        byte[] key = controlKey;
+        if (key == null) return;
+        try (SSLSocket tls = secure(socket)) {
+            tls.setSoTimeout(4500);
+            DataInputStream input = new DataInputStream(tls.getInputStream());
+            OutputStream output = tls.getOutputStream();
+            byte[] auth = java.util.Arrays.copyOf(password, 49);
+            auth[32] = 'L';
+            System.arraycopy(key, 0, auth, 33, key.length);
+            output.write(auth);
+            byte[] reply = new byte[6];
+            reply[0] = 'L';
+            while (key == controlKey) {
+                int command = input.read();
+                if (command < 0) throw new EOFException();
+                if (command == 'B') throw new IOException("Previous link still closing");
+                if (command != 'Q') return;
+                input.readFully(reply, 1, 4);
+                reply[5] = (byte)channels.getAsInt();
+                output.write(reply);
+            }
+        }
     }
 
     // Discovery advertises a public endpoint, never the secret from the QR.

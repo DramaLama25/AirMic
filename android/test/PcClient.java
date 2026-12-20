@@ -56,12 +56,30 @@ public class PcClient {
                 throw new AssertionError("Remote filter did not follow phone commands");
         }
         Pairing next = found.newSession();
-        try (Socket outer = loopback(next.port); SSLSocket tls = next.connect(outer)) {
+        try (Socket outer = loopback(next.port); SSLSocket tls = next.connectPcm(outer);
+             Socket link = loopback(next.port)) {
+            java.util.concurrent.CountDownLatch probe = new java.util.concurrent.CountDownLatch(1);
+            Thread monitor = new Thread(() -> {
+                try {
+                    next.reportLink(link, () -> {
+                        probe.countDown();
+                        return StudioPcm.STEREO;
+                    });
+                } catch (Exception e) {
+                    if (!link.isClosed()) throw new AssertionError(e);
+                }
+            });
+            monitor.setDaemon(true);
+            monitor.start();
+            if (!probe.await(3, java.util.concurrent.TimeUnit.SECONDS))
+                throw new AssertionError("Missing RTT probe");
             if (next.noise(null, loopback(next.port))) throw new AssertionError("Unexpected noise state");
             try {
                 pairing.noise(true, loopback(pairing.port));
                 throw new AssertionError("Stale settings request accepted");
             } catch (IOException expected) {}
+            int[] format = {StudioPcm.STEREO, 32};
+            PcmOutput output = new PcmOutput(tls.getOutputStream(), () -> format[0], () -> format[1]);
             StudioPcm pcm = new StudioPcm(StudioPcm.Format.STEREO_FLOAT);
             for (int i=0; i<10; i++) {
                 // Both signals vary below one PCM16 step. The first takes
@@ -72,9 +90,23 @@ public class PcClient {
                 }
                 pcm.append(pcm.remaining(), true);
                 pcm.encode(true, false, 0);
-                tls.getOutputStream().write(pcm.packet, 0, 17);
-                tls.getOutputStream().write(pcm.packet, 17, pcm.packet.length - 17);
+                output.write(pcm.packet);
                 Thread.sleep(10);
+            }
+            // Switch widths and channel counts without replacing the socket.
+            for (int bits : new int[]{16, 24, 32}) {
+                format[1] = bits;
+                for (int channels : new int[]{StudioPcm.MONO, StudioPcm.STEREO}) {
+                    format[0] = channels;
+                    for (int i = 0; i < StudioPcm.FRAMES; i++) {
+                        pcm.samples[2*i] = .25f + 0x1.0p-20f;
+                        pcm.samples[2*i+1] = channels == StudioPcm.MONO ? pcm.samples[2*i] : -.5f;
+                    }
+                    pcm.append(pcm.remaining(), true);
+                    pcm.encode(true, false, 0);
+                    output.write(pcm.packet);
+                    Thread.sleep(10);
+                }
             }
         }
     }
