@@ -1,6 +1,8 @@
 package local.airmic.phone;
 
+import java.io.DataInputStream;
 import java.io.IOException;
+import javax.net.ssl.SSLSocket;
 import java.io.OutputStream;
 import java.util.function.IntSupplier;
 import java.util.function.IntPredicate;
@@ -13,6 +15,8 @@ final class PcmOutput extends OutputStream {
     private final OutputStream sink;
     private final IntSupplier status, bitDepth;
     private final IntPredicate canSend;
+    private volatile byte[] requested;
+    private byte[] acknowledged;
     private final byte[] frame = new byte[1 + StudioPcm.PACKET_BYTES];
 
     PcmOutput(OutputStream sink, IntSupplier status, IntSupplier bitDepth) {
@@ -24,6 +28,40 @@ final class PcmOutput extends OutputStream {
         this.sink = sink;
         this.status = status;
         this.bitDepth = bitDepth;
+    }
+
+    // TCP can buffer audio sent during PC mute. A resume marker must come
+    // from the capture thread AFTER the old recorder has been released, so
+    // no old samples (even inside Android's recorder) can follow that marker.
+    void watchResume(SSLSocket tls) throws IOException {
+        tls.setSoTimeout(0);
+        DataInputStream input = new DataInputStream(tls.getInputStream());
+        Thread reader = new Thread(() -> {
+            try {
+                while (input.read() == 'R') {
+                    byte[] marker = new byte[5];
+                    marker[0] = 'R';
+                    input.readFully(marker, 1, 4);
+                    requested = marker;
+                }
+            } catch (IOException disconnected) {
+                // A failed control read means the audio connection is gone.
+            } finally {
+                try { tls.close(); } catch (IOException ignored) { }
+            }
+        }, "AirMic PCM resume");
+        reader.setDaemon(true);
+        reader.start();
+    }
+
+    boolean needsFreshRecorder() { return requested != acknowledged; }
+
+    synchronized void beforeOpen() throws IOException {
+        byte[] marker = requested;
+        if (marker != acknowledged) {
+            sink.write(marker);
+            acknowledged = marker;
+        }
     }
 
     @Override public void write(int value) throws IOException {

@@ -1,10 +1,47 @@
 """Studio's framed PCM transport, one 10 ms block at a time."""
 from array import array
+import select
 
-LOGIN = b"AirMic PCM v1   "
+LOGIN = b"AirMic PCM v2   "
+LEGACY_LOGIN = b"AirMic PCM v1   "
+RESUME = b"R"
 FRAMES = 480
 MONO_FULL = 5  # Confirmed mono with a quiet, unequal stereo payload.
 RESET = 0x80  # One-byte mute/route transition. No payload follows.
+
+
+class Resume:
+    """Keep queued TLS data from crossing a Windows mute boundary.
+
+    The reader owns all I/O on the TLS connection, so a busy filter or a
+    stalled socket cannot block the UI while the user presses Mute.
+    """
+    def __init__(self, revision, supports_marker):
+        self.revision = revision
+        self.supports_marker = supports_marker
+        self.waiting = None
+        self.draining = False
+
+    def before_read(self, phone, revision, muted):
+        if not muted and self.revision != revision:
+            self.revision = revision
+            if self.supports_marker:
+                # The recorder echoes this ID in stream order only after it
+                # has discarded its backlog. Ignore earlier resume replies.
+                self.waiting = revision.to_bytes(4, "big")
+                phone.sendall(RESUME + self.waiting)
+            else:
+                # Earlier Studio apps have no recorder handshake. Drain
+                # both decrypted TLS data and queued records, preserving
+                # frame boundaries. Data still in transit is unknowable.
+                self.draining = True
+        if self.draining:
+            self.draining = bool(phone.pending() or select.select([phone], [], [], 0)[0])
+        return self.draining or self.waiting is not None
+
+    def acknowledge(self, marker):
+        if marker == self.waiting:
+            self.waiting = None
 
 
 def layout(header):

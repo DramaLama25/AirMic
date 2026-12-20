@@ -18,9 +18,11 @@ closes the helper.
 DeepFilterNet3 targets speech. Music and very quiet sounds can suffer.
 The model adds about **30 ms** of audio delay to this stream, measured
 with synthetic noise. The 24 dB attenuation limit applies to active
-frames. The helper silences frames below the model's power threshold
-of `1e-7` and resets its history. Mute, digital silence and receiver
-resets also clear the delay line before processing resumes.
+frames. When the input power falls below `1e-7`, the helper treats that
+input as quiet and lets up to three buffered 10 ms blocks finish playing
+on schedule. Continued quiet produces digital silence. An explicit mute
+or receiver reset discards the buffered audio immediately. Older PCM
+streams use all-zero packets to signal mute.
 
 ## Build and check
 
@@ -37,16 +39,27 @@ $env:CARGO_TARGET_DIR = "$PWD\build\denoise"
 $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=local"
 $helper = "$env:CARGO_TARGET_DIR\release\airmic-denoise.exe"
 cargo build --release --locked --manifest-path $manifest
+cargo test --locked --offline --manifest-path $manifest
 cargo test --release --locked --offline --manifest-path $manifest
 & $python -B pc/test_deep_filter.py --helper $helper -v
 & $python -B experiments/denoise/notices.py "$env:CARGO_TARGET_DIR\DeepFilterNet.txt"
 ```
 
 Stop on any error. The Python tests use synthetic tones and noise to check
-channel separation, attenuation, delay, mute and recovery. They simulate
+channel separation, attenuation, delay, quiet gaps, mute and recovery. They simulate
 worker failures without opening an audio device. Without `--helper`, the
-real-model test only runs if a helper exists beside `pc/deep_filter.py`.
+real-model tests only run if a helper exists beside `pc/deep_filter.py`.
 For a local source run, place the built helper there.
+
+The pinned [libDF processing loop](https://github.com/Rikorose/DeepFilterNet/blob/978576aa8400552a4ce9730838c635aa30db5e61/libDF/src/tract.rs#L503-L634)
+skips quiet frames without advancing its internal buffers. To advance them,
+the helper supplies two zero audio rows and an extra row for the input
+power check. Both the analysis and synthesis loops stop at the model's
+two channels. The third row never reaches either audio channel. The model
+uses the default shared mean gain mask. Before changing the upstream
+revision or mask setting, review those loops and run the Rust tests in
+both profiles. They check that the extra row leaves both audio channels
+bit-for-bit identical under all four gain and filtering modes.
 
 ## Source and notices
 

@@ -61,7 +61,9 @@ class Playout:
             if not self.silent or changed:
                 self.decoder.reset()
             # Run normal filter housekeeping even during a long mute.
-            self.app.publish(self.filters.process(SILENCE), generation, flush=not self.silent)
+            published = self.app.publish(self.filters.process(SILENCE), generation, flush=not self.silent)
+            if published is not None:
+                self.generation = published
             self.silent = True
             return
         # Two lost packets can hide BOTH reset markers after a quick mute.
@@ -83,7 +85,7 @@ class Playout:
 
     def _publish(self, encoded, generation):
         block = self.decoder.decode(encoded)
-        self.app.publish(self.filters.process(block), generation)
+        self.app.publish(self.filters.process(block, reset_silence=False), generation)
 
 
 def receive(app, phone, filters, peer):

@@ -240,12 +240,14 @@ public final class StreamService extends Service {
         wireless = MicSettings.wireless(this);
         try (SSLSocket tls = wireless ? target.connect(socket, true) : target.connectPcm(socket)) {
             if (wireless) {
-                try (OpusOutput opus = new OpusOutput(target, tls)) {
+                try (OpusOutput opus = new OpusOutput(target, tls, rev -> !closing && controls.canSend(rev))) {
                     if (!closing) capture(opus);
                 }
             } else if (!closing) {
-                capture(new PcmOutput(tls.getOutputStream(), this::channelStatus,
-                        () -> MicSettings.streamBits, rev -> !closing && controls.canSend(rev)));
+                PcmOutput pcm = new PcmOutput(tls.getOutputStream(), this::channelStatus,
+                        () -> MicSettings.streamBits, rev -> !closing && controls.canSend(rev));
+                pcm.watchResume(tls);
+                capture(pcm);
             }
         } catch (Pairing.Rejected e) {
             error = e.busy ? R.string.busy : wireless ? R.string.opus_unavailable : R.string.rejected;
@@ -383,6 +385,8 @@ public final class StreamService extends Service {
         while (!closing && choice == MicInput.selected && preset.sameCapture(MicSettings.active)) {
             StudioPcm.Format format = probe.next(SystemClock.elapsedRealtime());
             if (format == null) throw new MicInput.Unavailable();
+            if (output instanceof PcmOutput) ((PcmOutput)output).beforeOpen();
+            else ((OpusOutput)output).beforeOpen();
             int opened = controls.revision();
             AudioRecord mic = openMic(preset.mode, input, format);
             if (mic == null) continue;
@@ -412,7 +416,9 @@ public final class StreamService extends Service {
             if (!preset.sameCapture(settings)) return true;
             // Bind the entire recorder to the revision at open. During mute
             // keep sending silence. On unmute discard the recorder's backlog.
-            if (controls.needsFreshRecorder(revision)) return true;
+            if (controls.needsFreshRecorder(revision) ||
+                    (output instanceof PcmOutput ? ((PcmOutput)output).needsFreshRecorder()
+                            : ((OpusOutput)output).needsFreshRecorder())) return true;
             // Nonblocking first reads let us try another format if the recorder
             // starts but returns no data or Android never selects the input.
             int readMode = probe.confirmed() ? AudioRecord.READ_BLOCKING : AudioRecord.READ_NON_BLOCKING;
@@ -473,7 +479,7 @@ public final class StreamService extends Service {
             if (output instanceof PcmOutput) {
                 allowed = ((PcmOutput)output).writeCaptured(audio.packet, revision, audio.proposedStatus());
             } else {
-                output.write(audio.packet);
+                allowed = ((OpusOutput)output).writeCaptured(audio.packet, revision);
             }
             if (allowed) audio.confirmPacket();
             else audio.silence();

@@ -140,7 +140,8 @@ class Phone(socketserver.BaseRequestHandler):
                     return
                 # The fixed suffix distinguishes framed PCM from legacy
                 # Float32 and leaves old receivers able to reject it with N.
-                if kind == b"X" and read_exact(phone, 16) != pcm_stream.LOGIN:
+                version = read_exact(phone, 16) if kind == b"X" else None
+                if kind == b"X" and version not in (pcm_stream.LOGIN, pcm_stream.LEGACY_LOGIN):
                     phone.sendall(b"N")
                     return
                 if kind not in (b"\n", b"U", b"X"):
@@ -159,6 +160,7 @@ class Phone(socketserver.BaseRequestHandler):
                                 return
                             app.stats = LinkStats()
                             app.phone = phone
+                            initial_revision = app.mute_revision
                             app.stream_bits = None if kind == b"X" else 32
                             if kind != b"U":
                                 app.started = time.monotonic()
@@ -172,7 +174,8 @@ class Phone(socketserver.BaseRequestHandler):
                             return
                         framed = kind == b"X"
                         phone.sendall((b"X" if framed else b"F") + app.control_key)
-                        app.receive_audio(phone, filters, framed=framed)
+                        resume = pcm_stream.Resume(initial_revision, version == pcm_stream.LOGIN)
+                        app.receive_audio(phone, filters, framed=framed, resume=resume)
                 finally:
                     try:
                         with app.audio_lock:
@@ -401,16 +404,23 @@ class Receiver:
                 self.mute_revision += 1
                 self.clear_outputs()
 
-    def receive_audio(self, phone, filters, framed=False):
+    def receive_audio(self, phone, filters, framed=False, resume=None):
         generation = self.generation
         last_block = None
         phone_silent = False
         while not self.closed:
+            if resume is not None:
+                with self.audio_lock:
+                    revision, muted = self.mute_revision, self.controls.muted
+                discard = resume.before_read(phone, revision, muted)
             # Tag a block when its first bytes arrive. A mute transition
             # during a split read must invalidate the entire block.
             block = phone.recv(1 if framed else len(SILENCE))
             if not block:
                 return
+            if framed and block == pcm_stream.RESUME and resume and resume.supports_marker:
+                resume.acknowledge(read_exact(phone, 4))
+                continue
             started = time.monotonic()
             current = self.generation
             if framed:
@@ -421,7 +431,7 @@ class Receiver:
                     width, channels, size = pcm_stream.layout(header)
                 except ValueError:
                     return
-                block = pcm_stream.decode(header, read_exact(phone, size))
+                payload = read_exact(phone, size)
             elif len(block) < len(SILENCE):
                 block += read_exact(phone, len(SILENCE) - len(block))
             now = time.monotonic()
@@ -433,7 +443,13 @@ class Receiver:
                 continue
             if current != self.generation:
                 continue
+            # A complete read can span an entire mute cycle even before
+            # we see its first byte. This also applies to legacy clients.
+            if resume is not None and (discard or (
+                    revision != self.mute_revision and not self.controls.muted)):
+                continue
             if framed:
+                block = pcm_stream.decode(header, payload)
                 self.stream_bits = width * 8
                 self.stats.set_channels(1 if header & 15 == pcm_stream.MONO_FULL else channels)
             if generation != current or (last_block is not None and
@@ -463,6 +479,9 @@ class Receiver:
                     listener.put_nowait(processed)
                 except queue.Full:
                     pass
+            # A local flush increments the generation. The caller must only
+            # adopt the value from this publish, never a later UI mute.
+            return self.generation
 
     def stream_url(self):
         if not self.local:

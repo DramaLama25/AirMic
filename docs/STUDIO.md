@@ -1,4 +1,4 @@
-# AirMic Studio 0.4 for Windows and Android
+# AirMic Studio 0.4.1 for Windows and Android
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
@@ -6,10 +6,16 @@ Use your phone as a stereo microphone in Windows, or send a live audio stream to
 
 [Quick start in 11 languages](STUDIO-START.md)
 
+## Updating from an earlier Studio build
+
+Install **0.4.1 on both devices**. Close the old Windows receiver, open the new EXE and use **Get Android app** to update the existing Studio installation. Your mic preferences stay on the phone. Pair again with the new receiver. Windows chooses a more compact layout at launch when the full window would put the connection readings below the usable screen.
+
+This update prevents queued microphone audio from playing after a PC unmute. The phone reopens its recorder before resuming, so expect a short pause. An older APK cannot clear its recorder on request. With mixed versions, use the phone’s **Stop** button before a private conversation.
+
 ## First connection
 
 1. Close the other Windows receiver and open **AirMic-Studio.exe**. Python is bundled. Use a trusted private network. The receiver starts in stream-only mode and does not play through your speakers.
-2. Update both sides to **Studio 0.4**. The new uncompressed format needs the new Windows receiver. Choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
+2. Update both sides to **Studio 0.4.1**. The new uncompressed format needs the new Windows receiver. Choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
 3. Put both devices on the same home network. Ethernet on the PC works too. For a wired connection, use a USB data cable, tap **Set up USB**, turn on Android USB tethering, then choose the new network in the Windows receiver. Tethering may use mobile data. Android USB debugging is unnecessary.
 4. Tap the nearby PC shown in Studio. Check the entire 12-character PC ID and six-digit code on **both** screens. If they match, tap **OK** on Android, then **Allow** on Windows within 30 seconds. Decline any unexpected or mismatched request. You can also scan the pairing QR inside Studio.
 5. On the phone tap **Start microphone** and allow microphone access. Check the phone meter and the format displayed while live. Pairing alone never starts a recording.
@@ -56,7 +62,7 @@ The footer on Windows shows the **stream** format. The input label on Android sh
 
 - **Round trip** measures how long a small request takes to reach the phone and return on a separate encrypted connection. It includes the phone’s response time. Microphone capture, codec, filtering, playout and calling-app delays are outside that measurement.
 - **Packet loss** shows missing Opus packets over the last five seconds, before recovery. Late packets that missed their place count as lost. Recovered sound can still play. The dash with **TCP** means the uncompressed connection handles retransmission internally. Studio cannot count those losses.
-- A dash also appears while waiting for a fresh reading. An expired reading or a missing measurement connection never stops the audio.
+- During a long gap, Studio estimates the timing of the missing packets. A mute that interrupts an already encrypted packet can register as a single gap. A dash also appears while waiting for a fresh reading. An expired reading or a missing measurement connection never stops the audio.
 
 ## Choose a sound
 
@@ -69,9 +75,9 @@ The footer on Windows shows the **stream** format. The input label on Android sh
 | Someone hears their own voice | Enable **Echo cancellation** and choose the speakers playing the call. **Default at start** keeps the speaker selected when cancellation starts. Reselect after changing devices. The echo processor uses 16-bit samples. |
 | Desk vibrations or noise in pauses | Keep **Low cut** on for desk vibrations. Try the linked **Noise gate** for pauses. Lower the gate threshold if quiet words disappear. |
 
-Studio starts with **Noise reduction** and **90 Hz Low cut** on. The Windows bundle selects DeepFilterNet3. Builds without the model use RNNoise. Echo cancellation and noise gate start off. You can change these settings during a call. Reconnecting the phone keeps your choices until you close the receiver. The menu shows RNNoise alongside DeepFilterNet while the model loads. An exclamation mark means RNNoise has taken over after an error or sustained delay. Switch noise reduction off and back on to retry. The model adds about 30 ms of delay in synthetic tests, on top of buffering and network latency. See [model and build notes](../experiments/denoise/README.md).
+Studio starts with **Noise reduction** and **90 Hz Low cut** on. The Windows bundle selects DeepFilterNet3. Builds without the model use RNNoise. Echo cancellation and noise gate start off. You can change these settings during a call. Reconnecting the phone keeps your choices until you close the receiver. The menu shows RNNoise alongside DeepFilterNet while the model loads. An exclamation mark means RNNoise has taken over after an error or sustained delay. Switch noise reduction off and back on to retry. The model lets the end of a word play through a quiet pause. An explicit mute clears pending audio immediately. The model adds about 30 ms of delay in synthetic tests, on top of buffering and network latency. See [model and build notes](../experiments/denoise/README.md).
 
-Phone mute keeps capture running and sends silence. Unmuting reopens the recorder to discard buffered samples, which may cause a brief pause. PC mute silences receiver outputs while the phone still transmits. **Stop** releases the phone mic. Choose stream-only or close Studio on Windows to disconnect the virtual input. To return to the original app, close Studio on both devices and pair the original apps again.
+Phone mute keeps capture running and sends silence. PC mute silences receiver outputs while the phone still transmits. Both unmute actions reopen the recorder. **Stop** releases the phone mic. Choose stream-only or close Studio on Windows to disconnect the virtual input. To return to the original app, close Studio on both devices and pair the original apps again.
 
 ## What stereo and 32-bit mean
 
@@ -85,7 +91,7 @@ The local WAV remains Float32 regardless of stream depth. The USB helper convert
 
 ## What was checked
 
-### Studio 0.4
+### Studio 0.4.1
 
 - The signed APK on an Android 15 emulator paired with an isolated Windows receiver. Live PCM16, PCM24 and Float32 changes, mute, resume and stop kept the same session until disconnect. The APK’s Opus test sent separate tones, swapped channels and exercised mute, loss reporting and round-trip readings. The Windows test used a loopback connection with no physical audio device. Emulator timings cannot predict your Wi-Fi delay.
 - Automated checks cover missing and late Opus packets, short outages, stale readings, split PCM frames, quick mute cycles, mixed input routes and very quiet samples that round to zero. The actual Windows audio endpoint on this build still needs a fresh test with a physical phone.

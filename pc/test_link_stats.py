@@ -65,6 +65,20 @@ class WindowTests(unittest.TestCase):
             s.packet(seq, 0, self.now.return_value)
         self.assertEqual(s.snapshot()[2], 0.)
 
+    def test_long_dropout_ages_out_gradually(self):
+        # 100 packets/s, with frames 1 through 199 missing. At 6.49 s
+        # only positions 150 through 199 are inside the last five seconds.
+        s = self.stats
+        s.packet(0, 1, 0)
+        for seq in range(200, 650):
+            s.packet(seq, 3, seq / 100)
+        self.now.return_value = 6.49
+        self.assertAlmostEqual(s.snapshot()[2], 10.)
+        for seq in range(650, 701):
+            s.packet(seq, 3, seq / 100)
+        self.now.return_value = 7.
+        self.assertEqual(s.snapshot()[2], 0.)
+
     def test_key_change_and_large_gaps(self):
         s = self.stats
         s.packet(0, 1, 0)

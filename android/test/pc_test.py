@@ -32,9 +32,13 @@ with tempfile.TemporaryDirectory() as classes:
         # Keep the TLS pin and authentication token, substitute a sample home IP
         # and redirect the socket inside the test client only.
         qr = qrcode.make(pc.pair.replace("127.0.0.1", "192.168.50.10")).convert("L")
+        at_end = threading.Event()
+
         class Observed(queue.Queue):
             def put_nowait(self, block):
                 super().put_nowait((block, pc.stream_bits, *pc.stats.snapshot()))
+                if self.qsize() == 16:
+                    at_end.set()
 
         received = Observed()
         pc.listeners.add(received)
@@ -53,6 +57,12 @@ with tempfile.TemporaryDirectory() as classes:
                     return
                 time.sleep(.01)
 
+        def resume():
+            if at_end.wait(12):
+                pc.set_muted(True)
+                pc.set_muted(False)
+
+        threading.Thread(target=resume, daemon=True).start()
         threading.Thread(target=confirm, daemon=True).start()
         subprocess.run([jdk / "bin/java.exe", "-cp", f"{classes};{jar}", "local.airmic.phone.PcClient"],
                        check=True, input=struct.pack(">I", qr.width) + qr.tobytes() + invite.pin.encode(),
@@ -72,7 +82,13 @@ with tempfile.TemporaryDirectory() as classes:
                 block, depth, count, rtt, loss = received.get(timeout=2)
                 if (block, depth, count, loss) != (expected, bits, channels, None) or rtt is None:
                     raise AssertionError(f"Incorrect PCM{bits} {channels}-channel audio or link data")
-        print("PASS: QR, PIN, nearby approval, remote noise, stale session rejection, RTT, "
+        while True:
+            block = received.get(timeout=2)[0]
+            if block != bytes(3840):
+                break
+        if block != struct.pack("<f", .125) * 960:
+            raise AssertionError("Stale samples after PC unmute")
+        print("PASS: QR, PIN, nearby approval, remote noise, stale session rejection, fresh PCM resume, RTT, "
               "4,800 bit-exact stereo frames and live PCM16/24/Float32 mono/stereo changes.")
     finally:
         pc.close()

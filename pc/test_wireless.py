@@ -105,6 +105,19 @@ class DatagramTests(unittest.TestCase):
         self.send(10, 0)
         self.assertEqual(self.read(), SILENCE)
 
+    def test_recover_first_frame_after_phone_mute(self):
+        self.login()
+        a, b = self.frames_for(2)
+        self.send(1, 1, a)
+        self.read()
+        self.send(2, 0)
+        self.assertEqual(self.read(), SILENCE)
+        # 3 (first frame of new speech) is missing, but 4 includes a copy.
+        self.send(4, 2, b, a)
+        with closing(Decoder()) as decoder:
+            self.assertEqual(self.read(), decoder.decode(a))
+            self.assertEqual(self.read(), decoder.decode(b))
+
     def test_silence_and_fresh_call(self):
         tls = self.login()
         old_key, old_control = self.key, self.control

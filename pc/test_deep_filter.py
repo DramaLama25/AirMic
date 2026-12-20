@@ -104,7 +104,7 @@ class DenoiseTests(unittest.TestCase):
             self.assertFalse(self.controls.deep_filter_error)
             child.wait(timeout=2)
 
-    def test_real_model(self):
+    def _start_model(self):
         if not deep_filter.available():
             self.skipTest("Pass --helper with a built airmic-denoise.exe to exercise the model")
         deadline = time.monotonic() + deep_filter.START_TIMEOUT + 1
@@ -113,10 +113,61 @@ class DenoiseTests(unittest.TestCase):
             self.assertFalse(self.controls.deep_filter_error)
             time.sleep(.01)
         self.assertTrue(self.controls.deep_filter_ready)
+        self.filters.reset()
+
+    def test_real_model_tail_and_mute(self):
+        self._start_model()
+
+        def send(block):
+            return self.filters.process(block, reset_silence=False)
+
+        def tone(channel):
+            return array("f", (.35 * math.sin(i*math.pi/24) if ch == channel else 0
+                               for i in range(SAMPLES) for ch in range(2))).tobytes()
+
+        left, right = tone(0), tone(1)
+        quiet = array("f", [1e-6] * (2 * SAMPLES)).tobytes()
+        for floor in (SILENCE, quiet):
+            self.filters.reset()
+            self.assertEqual(send(floor), SILENCE)
+            for _ in range(3):
+                send(left)
+            # The last 30 ms of audio must arrive on schedule, even if
+            # the input drops below the model's power cutoff abruptly.
+            for _ in range(3):
+                result = array("f", send(floor))
+                self.assertGreater(sum(x*y for x, y in zip(result, array("f", left))), .5)
+                self.assertFalse(any(result[1::2]))
+            self.assertEqual([send(floor) for _ in range(8)], [SILENCE]*8)
+            resumed = [send(right) for _ in range(6)]
+            self.filters.reset()
+            self.assertEqual(resumed, [send(right) for _ in range(6)])
+
+        # A single quiet block between two short sounds stays in place.
+        self.filters.reset()
+        for block in (left, SILENCE, right):
+            send(block)
+        a, gap, b = [array("f", send(SILENCE)) for _ in range(3)]
+        self.assertGreater(max(a[::2]), .01)
+        self.assertLess(max(map(abs, gap)), 1e-6)
+        self.assertGreater(max(b[1::2]), .01)
+
+        # PC mute cancels a tail already in progress. No queued audio may
+        # appear when the first unmuted frame is itself quiet.
+        for _ in range(3):
+            send(left)
+        self.assertNotEqual(send(SILENCE), SILENCE)
+        self.controls.muted = True
+        self.assertEqual(send(left), SILENCE)
+        self.controls.muted = False
+        self.assertEqual([send(quiet) for _ in range(4)], [SILENCE]*4)
+        self.assertFalse(self.controls.deep_filter_error)
+
+    def test_real_model(self):
+        self._start_model()
         rng = random.Random(44)
         noise = [array("f", (sample for _ in range(SAMPLES)
                              for sample in (rng.uniform(-.05, .05), 0))).tobytes() for _ in range(150)]
-        self.filters.reset()
         actual = [self.filters.process(n) for n in noise]
         left = array("f", b"".join(actual[50:]))[::2]
         original = array("f", b"".join(noise[50:]))[::2]
@@ -131,11 +182,9 @@ class DenoiseTests(unittest.TestCase):
             return sum(x*y for x, y in zip(original[:8000], left[offset:offset+8000]))
 
         self.assertEqual(max(range(10), key=correlation), 3)
-        # Neither a short mute nor a quiet stretch can leak the previous
-        # input through the model's overlap and lookahead buffers.
-        for pause in (SILENCE, array("f", [1e-6] * (2 * SAMPLES)).tobytes()):
-            self.assertEqual(self.filters.process(pause), SILENCE)
-            self.assertEqual([self.filters.process(n) for n in noise[:12]], actual[:12])
+        # A legacy silent packet or explicit phone reset drops the tail.
+        self.assertEqual(self.filters.process(SILENCE), SILENCE)
+        self.assertEqual([self.filters.process(n) for n in noise[:12]], actual[:12])
         # A different frequency in each channel catches swaps and downmixes.
         pair = array("f", (sample for i in range(SAMPLES)
                            for sample in (.12 * math.sin(i*math.pi/24), .17 * math.sin(i*math.pi/12))))

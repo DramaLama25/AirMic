@@ -1,4 +1,6 @@
 """AirMic Windows desktop controls. Run with 64-bit Python 3.12."""
+import ctypes as c
+from ctypes import wintypes as win
 import math
 import os
 from pathlib import Path
@@ -18,10 +20,10 @@ import usb_mic
 from audio import outputs, cable, device_snapshot, preferred_output
 from echo import DEFAULT, Echo
 from i18n import Labels, preference, save_preference
-from qr_view import FullQr, enlarge, expand_icon, qr_image
+from qr_view import FullQr, _MonitorInfo, enlarge, expand_icon, qr_image
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.4 · Experimental"
+VERSION = "Studio 0.4.1 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -31,6 +33,42 @@ USB = "AirMic USB mic"
 # CustomTkinter tracks AppsUseLightTheme through darkdetect on Windows.
 # Tuples let it repaint the same widgets during a live session.
 ui.set_appearance_mode("system")
+
+
+def launch_geometry(work, frame, scale):
+    """Use logical sizes for CTk and physical coordinates for window placement."""
+    width = work.right - work.left
+    height = work.bottom - work.top
+    border = frame.bottom - frame.top
+    if height - border >= round(682 * scale):
+        return "888x682", False
+    # A cascaded window can still put the last row behind the taskbar.
+    x = work.left + max(0, (width - round(888 * scale) - (frame.right - frame.left)) // 2)
+    y = work.top + max(0, (height - round(630 * scale) - border) // 2)
+    return f"888x630+{x}+{y}", True
+
+
+def startup_layout(window):
+    # The taskbar and title bar are outside Tk's client area. A 1080p
+    # display at 150% scaling can have only 640 logical pixels left.
+    try:
+        user = c.WinDLL("user32", winmode=0x800)
+        locate = user.MonitorFromWindow
+        locate.argtypes = [win.HWND, win.DWORD]
+        locate.restype = win.HANDLE
+        describe = user.GetMonitorInfoW
+        describe.argtypes = [win.HANDLE, c.POINTER(_MonitorInfo)]
+        info = _MonitorInfo(size=c.sizeof(_MonitorInfo))
+        monitor = locate(window.winfo_id(), 2)  # MONITOR_DEFAULTTONEAREST
+        if monitor and describe(monitor, c.byref(info)):
+            scale = window._get_window_scaling()
+            frame = win.RECT()
+            # Fixed window with a caption, system menu and minimize button.
+            if user.AdjustWindowRectExForDpi(c.byref(frame), 0x00CA0000, False, 0, round(96 * scale)):
+                return launch_geometry(info.work, frame, scale)
+    except (AttributeError, OSError):
+        pass
+    return "888x682", False
 
 
 def menu(parent, choices, current, x, y, width, command):
@@ -50,7 +88,8 @@ class App(ui.CTk):
         self.title(f"AirMic {VERSION}")
         self.t = Labels(preference())
         self.words = []
-        self.geometry("888x682")
+        geometry, compact = startup_layout(self)
+        self.geometry(geometry)
         self.resizable(False, False)
         self.configure(fg_color=theme.BACKGROUND)
         self.iconbitmap(str(HOME / "AirMic.ico"))
@@ -72,18 +111,22 @@ class App(ui.CTk):
         self.current = NONE
         self.protocol("WM_DELETE_WINDOW", self.exit_app)
 
+        # Reduce gaps only. Keep the same fonts, QR size and button targets.
+        header = -12 if compact else 0
+        top = 65 if compact else 87
+        footer = 573 if compact else 625
         logo = ui.CTkImage(Image.open(HOME / "logo.png"), size=(42,42))
-        ui.CTkLabel(self, text="", image=logo).place(x=26, y=22)
+        ui.CTkLabel(self, text="", image=logo).place(x=26, y=22 + header)
         ui.CTkLabel(self, text="AirMic Studio", font=("Segoe UI", 19, "bold"),
-                    text_color=theme.TEXT).place(x=80, y=20)
-        self.label(self, "receiver", 82, 51, 10, theme.SUBTLE, True, width=128)
+                    text_color=theme.TEXT).place(x=80, y=20 + header)
+        self.label(self, "receiver", 82, 51 + header, 10, theme.SUBTLE, True, width=128)
         self.language = menu(self, self.t.menu_entries(), self.t.current_entry(),
-                             215, 25, 190, self.change_language)
-        self.status = self.label(self, "", 414, 31, 14, theme.ACCENT, True, width=306)
-        self.mute = self.button(self, "", 730, 25, 132, self.toggle_mute)
+                             215, 25 + header, 190, self.change_language)
+        self.status = self.label(self, "", 414, 31 + header, 14, theme.ACCENT, True, width=306)
+        self.mute = self.button(self, "", 730, 25 + header, 132, self.toggle_mute)
 
-        pair = ui.CTkFrame(self, width=342, height=529, fg_color=theme.PANEL, corner_radius=19)
-        pair.place(x=26, y=87)
+        pair = ui.CTkFrame(self, width=342, height=501 if compact else 529, fg_color=theme.PANEL, corner_radius=19)
+        pair.place(x=26, y=top)
         self.left = pair
         self.pair_title = self.label(pair, "", 24, 17, 21, theme.TEXT, True, width=294)
         self.tips = self.label(pair, "", 24, 51, 13, theme.SUBTLE, width=294, wraplength=294)
@@ -101,14 +144,15 @@ class App(ui.CTk):
                                fg_color=theme.FIELD, text_color=theme.TEXT,
                                font=("Consolas", 24, "bold"))
         offline = self.t("offline")
+        share_y = 410 if compact else 432
         self.network = menu(pair, self.addresses or [offline], next(iter(self.addresses), offline),
-                            23, 378, 296, self.connect)
-        self.share = self.button(pair, "", 23, 432, 169, self.toggle_share, True)
-        self.button(pair, "save", 200, 432, 119, self.save_apk)
-        self.hint = self.button(pair, "", 23, 478, 296, self.toggle_discovery)
+                            23, 368 if compact else 378, 296, self.connect)
+        self.share = self.button(pair, "", 23, share_y, 169, self.toggle_share, True)
+        self.button(pair, "save", 200, share_y, 119, self.save_apk)
+        self.hint = self.button(pair, "", 23, 452 if compact else 478, 296, self.toggle_discovery)
 
-        route = ui.CTkFrame(self, width=477, height=242, fg_color=theme.PANEL, corner_radius=19)
-        route.place(x=385, y=87)
+        route = ui.CTkFrame(self, width=477, height=229 if compact else 242, fg_color=theme.PANEL, corner_radius=19)
+        route.place(x=385, y=top)
         self.label(route, "output", 23, 17, 20, theme.TEXT, True, width=344)
         self.db = self.label(route, "", 384, 23, 13, theme.ACCENT, True)
         self.db.configure(text="– dB")
@@ -132,8 +176,8 @@ class App(ui.CTk):
         self.sound = self.button(route, "", 23, 185, 196, self.open_sound)
         self.copy = self.button(route, "copy", 230, 185, 224, self.copy_url)
 
-        self.filters = ui.CTkFrame(self, width=477, height=271, fg_color=theme.PANEL, corner_radius=19)
-        self.filters.place(x=385, y=345)
+        self.filters = ui.CTkFrame(self, width=477, height=263 if compact else 271, fg_color=theme.PANEL, corner_radius=19)
+        self.filters.place(x=385, y=303 if compact else 345)
         self.label(self.filters, "filters", 23, 11, 20, theme.TEXT, True, width=430)
         self.switches = {}
         for attr, y in (("noise", 48), ("rumble", 86), ("echo", 126), ("gate", 169)):
@@ -163,14 +207,14 @@ class App(ui.CTk):
         self.gain_label = self.label(self.filters, "", 388, 226, 13, theme.ACCENT)
         self.gain_label.configure(text="0 dB")
         link = ui.CTkFrame(self, width=342, height=48, fg_color=theme.PANEL, corner_radius=12)
-        link.place(x=26, y=625)
+        link.place(x=26, y=footer)
         ui.CTkFrame(link, width=1, height=28, fg_color=theme.FIELD).place(x=170, y=10)
         self.label(link, "link_rtt", 16, 4, 12, theme.SUBTLE, width=139)
         self.label(link, "link_loss", 187, 4, 12, theme.SUBTLE, width=139)
         self.rtt_value = self.label(link, "", 16, 22, 14, theme.ACCENT, True, width=139)
         self.loss_value = self.label(link, "", 187, 22, 14, theme.ACCENT, True, width=139)
-        self.format_label = self.label(self, "", 390, 627, 13, theme.TEXT, True, width=470)
-        self.echo_status = self.label(self, "", 390, 650, 12, theme.SUBTLE, width=470)
+        self.format_label = self.label(self, "", 390, footer + 2, 13, theme.TEXT, True, width=470)
+        self.echo_status = self.label(self, "", 390, footer + 25, 12, theme.SUBTLE, width=470)
         self.apply_language(self.t.selection)
         self.after(200, self.start)
 

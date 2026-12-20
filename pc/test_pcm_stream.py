@@ -6,10 +6,11 @@ import queue
 import socket
 import ssl
 import time
+import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from audio import SILENCE
+from audio import Filters, SILENCE
 import pcm_stream
 from receiver import Receiver, read_exact
 
@@ -88,7 +89,7 @@ class FramedTests(unittest.TestCase):
         self.assertEqual(self.app.stats.snapshot(), (None, None, None))
 
     def test_switching_and_fragmentation(self):
-        self.assertEqual(self.connect(b"XAirMic PCM v2   ").recv(1), b"N")
+        self.assertEqual(self.connect(b"XAirMic PCM v3   ").recv(1), b"N")
         self.assertIsNone(self.app.peer)
         phone = self.login()
         self.assertEqual(self.connect(b"\n").recv(1), b"B")
@@ -140,6 +141,82 @@ class FramedTests(unittest.TestCase):
         phone.sendall(b"\x42" + quiet)
         self.assertEqual(self.frames.get(timeout=2), quiet)
         self.assertEqual(self.app.stats.snapshot()[0], 2)
+
+    def test_mute_drops_audio_backlogged_in_tls(self):
+        for login in (b"X" + pcm_stream.LOGIN, b"X" + pcm_stream.LEGACY_LOGIN, b"\n"):
+            with self.subTest(login=login):
+                phone = self.connect(login)
+                self.assertEqual(read_exact(phone, 1), b"F" if login == b"\n" else b"X")
+                read_exact(phone, 16)
+                entered, release = threading.Event(), threading.Event()
+                process = Filters.process
+
+                def stalled(filters, block, **kwargs):
+                    entered.set()
+                    if not release.wait(2):
+                        raise RuntimeError("test timed out waiting for unmute")
+                    return process(filters, block, **kwargs)
+
+                def wire(sample):
+                    return (b"" if login == b"\n" else b"\x42") + array("f", [sample]*960).tobytes()
+
+                with patch.object(Filters, "process", stalled):
+                    phone.sendall(wire(.125))
+                    try:
+                        self.assertTrue(entered.wait(2))
+                        self.app.set_muted(True)
+                        phone.sendall(wire(.25)*4)
+                        self.app.set_muted(False)
+                    finally:
+                        release.set()
+                    if login == b"X" + pcm_stream.LOGIN:
+                        marker = read_exact(phone, 5)
+                        self.assertEqual(marker[:1], b"R")
+                        phone.sendall(wire(.25))  # Still in transit from the old recorder.
+                        self.app.set_muted(True)
+                        self.app.set_muted(False)
+                        phone.sendall(marker)
+                        updated = read_exact(phone, 5)
+                        self.assertNotEqual(marker, updated)
+                        phone.sendall(marker + wire(.25) + updated[:2])
+                        phone.sendall(updated[2:])
+                    else:
+                        # Give the legacy reader time to drain its socket.
+                        time.sleep(.1)
+                    phone.sendall(wire(.5))
+                    self.assertEqual(self.frames.get(timeout=2), array("f", [.5]*960).tobytes())
+                    phone.close()
+                    self.wait_closed()
+                    self.assertTrue(self.frames.empty())
+
+    def test_legacy_first_read_spanning_mute_cycle(self):
+        for framed in (False, True):
+            with self.subTest(framed=framed):
+                stale, _ = signal(4, 2)
+                fresh, expected = signal(4, 1)
+                resume = pcm_stream.Resume(self.app.mute_revision, False)
+                phone, filters = Mock(), Mock()
+                phone.pending.return_value = 0
+                filters.process.side_effect = lambda block, **kw: block
+
+                def pieces():
+                    self.app.set_muted(True)
+                    self.app.set_muted(False)
+                    if framed:
+                        yield stale[:1]
+                        yield stale[1:]
+                        yield fresh[:1]
+                        yield fresh[1:]
+                    else:
+                        yield stale[1:]
+                        yield expected
+                    yield b""
+
+                phone.recv.side_effect = pieces()
+                with patch("pcm_stream.select.select", return_value=([], [], [])):
+                    self.app.receive_audio(phone, filters, framed, resume)
+                self.assertEqual(self.frames.get_nowait(), expected)
+                self.assertTrue(self.frames.empty())
 
     def test_bad_header_or_truncated_frame_releases_slot(self):
         phone = self.login()

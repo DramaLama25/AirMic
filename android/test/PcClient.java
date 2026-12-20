@@ -80,6 +80,7 @@ public class PcClient {
             } catch (IOException expected) {}
             int[] format = {StudioPcm.STEREO, 32};
             PcmOutput output = new PcmOutput(tls.getOutputStream(), () -> format[0], () -> format[1]);
+            output.watchResume(tls);
             StudioPcm pcm = new StudioPcm(StudioPcm.Format.STEREO_FLOAT);
             for (int i=0; i<10; i++) {
                 // Both signals vary below one PCM16 step. The first takes
@@ -108,6 +109,19 @@ public class PcClient {
                     Thread.sleep(10);
                 }
             }
+            long deadline = System.nanoTime() + 3_000_000_000L;
+            while (!output.needsFreshRecorder()) {
+                if (System.nanoTime() >= deadline) throw new AssertionError("No PCM resume request");
+                output.write(new byte[3840]);
+                Thread.sleep(10);
+            }
+            // Old buffered samples stay on the pre-marker side of the stream.
+            output.write(pcm.packet);
+            output.beforeOpen();
+            java.util.Arrays.fill(pcm.samples, .125f);
+            pcm.append(pcm.remaining(), true);
+            pcm.encode(true, false, 0);
+            output.write(pcm.packet);
         }
     }
 }

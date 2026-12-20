@@ -197,6 +197,17 @@ public final class StudioPcmTest {
         check(audio.channelStatus() == CHECKING, "Muted or unconfirmed audio provided evidence.");
         block(audio, .25f, -.25f, 0);
         check(audio.channelStatus() == STEREO, "Confirmed new input never reported stereo.");
+        // A complete read can have finished on the old input just before
+        // Android reported the new ID. Do not send it under the new label.
+        Arrays.fill(audio.samples, .375f);
+        audio.setRoute(6);
+        audio.append(960, true);
+        audio.encode(true, false, 0);
+        audio.confirmPacket();
+        check(Arrays.equals(audio.packet, new byte[3840]) && audio.channelStatus() == CHECKING,
+                "A full old-route block escaped across a device change.");
+        block(audio, .25f, -.25f, 0);
+        check(audio.channelStatus() == STEREO, "New route failed to resume.");
         audio.setRoute(-1);
         duplicates(audio, 20);
         check(audio.channelStatus() == CHECKING, "An unreported route inherited or inferred channels.");

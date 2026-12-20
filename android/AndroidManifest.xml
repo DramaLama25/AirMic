@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.airmic.phone" android:versionCode="4" android:versionName="0.4-studio">
+    package="local.airmic.phone" android:versionCode="5" android:versionName="0.4.1-studio">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>

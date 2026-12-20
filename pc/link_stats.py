@@ -62,7 +62,8 @@ class LinkStats:
             else:
                 missing = sequence - self._sequence - 1
             self._sequence = sequence
-            self._packets.append((arrived, missing))
+            previous = self._packets[-1][0] if self._packets else arrived
+            self._packets.append((arrived, missing, previous))
 
     def snapshot(self):
         """Return effective channels, companion TLS RTT in ms, and pre-recovery loss in %."""
@@ -79,7 +80,15 @@ class LinkStats:
             # A healthy TLS probe does not imply UDP audio is arriving.
             # Keep the sequence for a short outage so its gap is counted.
             if self._packets and now - self._packets[-1][0] < UDP_FRESHNESS:
-                lost = sum(missing for _, missing in self._packets)
+                lost = sum(missing for _, missing, _ in self._packets)
+                # Only the oldest surviving gap can straddle the window.
+                # Estimate send times evenly between its bounding packets.
+                # Otherwise an entire long dropout ages out all at once.
+                end, gap, start = self._packets[0]
+                cutoff = now - LOSS_WINDOW
+                if gap and start < cutoff < end:
+                    elapsed = (cutoff - start) / (end - start)
+                    lost -= min(gap, int((gap + 1) * elapsed))
                 loss = 100.0 * lost / (len(self._packets) + lost)
             return channels, rtt, loss
 

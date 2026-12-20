@@ -119,7 +119,9 @@ final class StudioPcm {
     private boolean routeReady = true;
     private float lastSco;
     private boolean haveSco;
-    private int routeId = -1, channels, evidence, duplicateBlocks;
+    // -1 is an observed but unidentified Android default device.
+    private static final int UNSEEN = Integer.MIN_VALUE;
+    private int routeId = UNSEEN, channels, evidence, duplicateBlocks;
     private boolean mixedRoute;
 
     StudioPcm(Format format) {
@@ -132,8 +134,10 @@ final class StudioPcm {
     // A block straddling two inputs cannot describe either one reliably.
     boolean setRoute(int id) {
         if (routeId == id) return false;
+        // The route query happens AFTER the blocking read. Even a full
+        // block might belong to the previous input when its ID changes.
+        mixedRoute = routeId != UNSEEN || filled != 0;
         routeId = id;
-        mixedRoute = filled != 0;
         channels = format.channels == 1 ? MONO : CHECKING;
         duplicateBlocks = 0;
         evidence = CHECKING;

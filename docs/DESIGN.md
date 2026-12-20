@@ -9,7 +9,7 @@
 
 Each local WAV player starts with a three-block reserve. Its queue holds the newest ten blocks and expires audio at 100 ms. After a gap longer than 120 ms, monitor playback discards incomplete audio and resampling state. The meter reading falls to zero and the display fades.
 
-Changing PC mute or disconnecting the phone clears the receiver’s output queues. The receiver tags each incoming block when its first bytes arrive. A mute transition during the remaining read or filtering invalidates that block. The receiver resets echo, the denoiser, low cut and gate before processing the next block. Android binds a recorder to the mute revision it opened under. Unmute starts a fresh recorder, including when both taps happened while a network write was blocked. A reset on the existing connection clears audio history on resume and route changes. A partial block crossing two input IDs is silenced. AirMic cannot recall samples already passed to Windows or a media player.
+Changing PC mute or disconnecting the phone clears the receiver’s output queues. The receiver tags each incoming block when its first bytes arrive. A mute transition during the remaining read or filtering invalidates that block. The receiver resets echo, the denoiser, low cut and gate before processing the next block. Android binds a recorder to the mute revision it opened under. Unmute starts a fresh recorder, including when both taps happened while a network write was blocked. A reset on the existing connection clears audio history on resume and route changes. Android discards the block at a change of input ID. Even a complete read may have finished on the old route before the system reported the new ID. AirMic cannot recall samples already passed to Windows or a media player.
 
 ## On the wire
 
@@ -20,7 +20,7 @@ The phone pins the exact certificate before sending a request over TLS on TCP 48
 | Request | Reply |
 | --- | --- |
 | 32-character token followed by `U` | Opus mode. The reply contains `U`, 16 random control bytes, a fresh 32-byte audio key and a two-byte UDP port in network order. |
-| Token, then ASCII X and a 16-byte marker consisting of `AirMic PCM v1` padded on the right with three spaces | Framed PCM. The receiver replies with X and 16 session control bytes. An old Studio receiver can reject the complete 49-byte message without reading audio. |
+| Token, then ASCII X and a 16-byte marker consisting of `AirMic PCM v2` padded on the right with three spaces | Framed PCM. The receiver replies with X and 16 session control bytes. An old Studio receiver can reject the complete 49-byte message without reading audio. |
 | Token, then L and the 16-byte connection key | Optional link monitor. Only the current audio peer can open one. B means the previous monitor is closing and N means denied. |
 | 32-character token followed by LF | For earlier Studio clients using fixed stereo Float32, `F` and 16 random binary bytes scoped to this audio connection. `B` means busy and `N` means denied. Legacy clients expect a different acknowledgment. |
 | Token followed by `?`, `1` or `0` and the 16-byte connection key | Query, enable or disable PC noise reduction in a separate TLS session. Returns `1`, `0` or `N`. The key expires with the stream. |
@@ -33,7 +33,7 @@ A nearby listing alone is untrusted. Tap it on the phone and verify **both** the
 
 **Find PC** broadcasts the first four QR fields on the selected subnet to UDP 48767 for at most 90 seconds. No token, PIN or audio is broadcast. Android listens for 12 seconds, checks the source address and shows the last 12 fingerprint digits in uppercase. Compare them on both screens before entering the PIN. A hostile network can send fake announcements. Five PIN attempts, expiration, cancellation, successful redemption or a new connection close the invitation.
 
-### Studio 0.4 uncompressed streaming
+### Studio 0.4.1 uncompressed streaming
 
 [StudioPcm](../android/src/StudioPcm.java) assembles partial reads and compares the two input channels before gain. A valid block needs at least one channel at or above 0.0005 RMS (about −66 dBFS) to count. Twenty consecutive active blocks with identical samples confirm mono. One active block with differing samples confirms stereo. Quiet blocks keep the previous status and interrupt the run of matching blocks. Status resets when the recorder or actual input changes. A one-channel recorder is mono from the start. The Android format cannot establish the physical converter’s precision.
 
@@ -48,11 +48,17 @@ A nearby listing alone is untrusted. Tap it on the phone and verify **both** the
 
 Bit 7 marks a reset. Clear it before decoding the width. This single-byte message has no payload and only accepts statuses 0 through 2. Mute and route changes send resets. Ordinary samples rounded to zero stay in the stream without flushing queued speech. The final revision check happens after packing and before the socket write. Windows [validates the header](../pc/pcm_stream.py) before reading a bounded payload. Width and layout can change at every frame boundary. The receiver also accepts older Studio Float32 blocks of 3,840 bytes with the original login.
 
+### Resuming after PC mute
+
+Studio 0.4.1 uses framed PCM v2. After PC unmute the Windows reader sends ASCII R and the four-byte big-endian mute revision over the audio TLS connection. It ignores queued audio until the same marker appears in the return stream. A dedicated Android reader signals the recording loop. The recording thread releases the previous recorder and returns that marker before opening another. This keeps old samples and pending TLS writes on the discarded side of the marker. Replies from earlier mute cycles cannot release the current hold.
+
+Windows also accepts the 0.4 v1 login and the earlier fixed-width Float32 login. For those clients, Windows drops reads spanning a mute boundary and drains complete frames currently waiting in TLS or the socket. It cannot identify muted samples still in transit or buffered on the old phone. Update both apps to 0.4.1 for coordinated resume.
+
 ### Link measurements
 
 The Android monitor connects over separate pinned TLS after the first live input. [LinkStats](../pc/link_stats.py) measures a round trip on the PC’s monotonic clock roughly once a second. Each request is ASCII Q and four random bytes. The phone echoes ASCII L, the same four bytes and one binary channel status (0, 1 or 2). The response deadline is 1.5 s. Current framed PCM status takes precedence over that hint. Hints expire after three seconds. Losing the monitor leaves audio running. The result includes control transport and phone scheduling time and excludes audio buffers, processing and output.
 
-For Opus, count missing authenticated sequence positions over five seconds before redundant frame recovery. A late datagram cannot undo a gap after a newer one was accepted. Initial setup silence and gaps due to a PC unmute key change are excluded. Suppress stale loss after 500 ms without usable packets. The uncompressed TCP transport exposes no equivalent figure.
+For Opus, count missing authenticated sequence positions over five seconds before redundant frame recovery. For a gap straddling the start of the window, estimate missing packet times evenly between the adjacent arrivals. A late datagram cannot undo a gap after a newer one was accepted. Initial setup silence and gaps due to a PC unmute key change are excluded. Suppress stale loss after 500 ms without usable packets. The uncompressed TCP transport exposes no equivalent figure.
 
 ### Windows output
 
@@ -62,9 +68,9 @@ The PC reassembles split reads. With all filters disabled and 0 dB gain, valid n
 
 [OpusOutput](../android/src/OpusOutput.java) uses [libopus](../android/opus/encoder.c) through JNI. [The receiver](../pc/wireless.py) starts its UDP socket only after TLS login, on the selected interface. It prefers UDP 48765, sharing the TLS port number. If another program or Windows reserves that UDP port, Windows selects an available port and the receiver returns it over pinned TLS. Discovery remains separate. Bad tags, stale sequence numbers and other source addresses are ignored.
 
-A packet begins with a big-endian unsigned 64-bit sequence number followed by AES-256-GCM ciphertext and a 16-byte tag. The nonce combines ASCII AMU1 and the sequence number. Each call uses a new random key. The cleartext inside the encryption contains one mode byte and zero, one or two constant-size 160-byte Opus frames at 128 kbit/s. Mode 0 is silence, mode 1 starts a fresh encoder, mode 2 is the second block, and mode 3 continues. Modes 2 and 3 carry the current frame followed by a recovery copy of the previous one. The receiver reconstructs a missing frame before decoding the current one. After two or more losses it clears the queue and restarts without predicting earlier speech.
+A packet begins with a big-endian unsigned 64-bit sequence number followed by AES-256-GCM ciphertext and a 16-byte tag. The nonce combines ASCII AMU1 and the sequence number. Each call uses a new random key. The cleartext inside the encryption contains one mode byte and zero, one or two constant-size 160-byte Opus frames at 128 kbit/s. Mode 0 marks setup, mute or a reset. Ordinary unmuted zeroes go through the encoder so pending speech can finish. Mode 1 starts a fresh encoder, mode 2 is the second block, and mode 3 continues. Modes 2 and 3 carry the current frame followed by a recovery copy of the previous one. The receiver reconstructs a missing frame before decoding the current one. After two or more losses it clears the queue and restarts without predicting earlier speech.
 
-The phone sends encrypted silence probes every 250 ms until the receiver replies with ASCII A over TLS. Only then can capture begin. During streaming the PC sends a K heartbeat on TLS about once a second. A four-second UDP interruption ends the call. On PC unmute, R followed by 16 fresh bytes over TLS sets new GCM associated data for all subsequent packets. The sender drops the block in flight and resets Opus. A packet from before the mute cannot authenticate with the new binding. No extra TLS settings, certificates or long-lived keys are installed.
+The phone sends encrypted silence probes every 250 ms until the receiver replies with ASCII A over TLS. Only then can capture begin. During streaming the PC sends a K heartbeat on TLS about once a second. A four-second UDP interruption ends the call. On PC unmute, R followed by 16 fresh bytes over TLS sets new GCM associated data for all subsequent packets. The 0.4.1 sender discards the old recorder and resets Opus before sending live audio under that binding. On Android mute it checks the capture revision after encoding and again before sending. If mute arrived after encryption, the sender skips that packet number and uses a fresh one for silence. That intentional gap may appear in the loss meter. A packet from before the mute cannot authenticate with the new binding. No extra TLS settings, certificates or long-lived keys are installed.
 
 ## Privacy and trust boundaries
 

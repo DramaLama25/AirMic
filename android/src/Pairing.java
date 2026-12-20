@@ -106,10 +106,10 @@ final class Pairing {
         byte[] auth = password.clone();
         if (mode != 'F') auth[32] = (byte)mode;
         if (mode == 'X') {
-            // Complete a 49-byte control message even for a pre-0.4 PC. It
+            // Complete a 49-byte control message even for a pre-0.4.1 PC. It
             // will explicitly decline, never treating framed PCM as Float32.
             auth = java.util.Arrays.copyOf(auth, 49);
-            byte[] marker = "AirMic PCM v1   ".getBytes(StandardCharsets.US_ASCII);
+            byte[] marker = "AirMic PCM v2   ".getBytes(StandardCharsets.US_ASCII);
             System.arraycopy(marker, 0, auth, 33, marker.length);
         }
         tls.getOutputStream().write(auth);

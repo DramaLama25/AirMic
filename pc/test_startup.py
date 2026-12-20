@@ -35,6 +35,69 @@ class StartupTests(unittest.TestCase):
             window.after_cancel(task)
         window.exit_app()
 
+    def test_work_area_and_scaling(self):
+        # 1080p at 150%, with taskbar and title/borders already in pixels.
+        frame = app.win.RECT(-6, -42, 6, 6)
+        work = app.win.RECT(0, 0, 1920, 1008)
+        self.assertEqual(app.launch_geometry(work, frame, 1.5), ("888x630+288+7", True))
+        work.left, work.right = -1920, 0
+        self.assertEqual(app.launch_geometry(work, frame, 1.5), ("888x630+-1632+7", True))
+        for height in (681, 682, 900):
+            work.bottom = 48 + round(height * 1.5)
+            actual = app.launch_geometry(work, frame, 1.5)
+            self.assertEqual(actual[1], height < 682)
+            if height >= 682:
+                self.assertEqual(actual[0], "888x682")
+
+    def check_layout(self, height, scale):
+        self.enterContext(patch.object(app.ui.ScalingTracker, "get_window_dpi_scaling", return_value=scale))
+        with patch.object(app, "startup_layout", return_value=(f"888x{height}", height < 682)):
+            window = self.open_receiver(True)
+        window.engine.peer = "127.0.0.1"
+        window.engine.using_opus = True
+        window.engine.stream_bits = None
+        self.assertEqual(window._get_window_scaling(), scale)
+
+        def edge(widget):
+            return int(widget.place_info()["y"])
+
+        def ordered(parent_height, *widgets):
+            bottom = 0
+            for widget in widgets:
+                self.assertGreaterEqual(edge(widget), bottom)
+                bottom = edge(widget) + widget.winfo_reqheight()
+            self.assertLessEqual(bottom, parent_height)
+
+        with patch.object(window.engine.stats, "snapshot", return_value=(0, 1499.9, 100.0)):
+            for lang in LANGUAGES:
+                with self.subTest(height=height, lang=lang):
+                    window.apply_language(lang)
+                    window.update_idletasks()
+                    self.assertFalse(window.winfo_ismapped())
+                    route, link = window.output.master, window.rtt_value.master
+                    ordered(round(height * scale), window.language, window.left, link)
+                    ordered(round(height * scale), window.mute, route, window.filters,
+                            window.format_label, window.echo_status)
+                    ordered(window.left.winfo_reqheight(), window.tips, window.picture, window.network,
+                            window.share, window.hint)
+                    ordered(route.winfo_reqheight(), window.level, window.output, window.explain, window.sound)
+                    ordered(window.filters.winfo_reqheight(), window.backend, window.speakers,
+                            window.threshold, window.gain)
+                    ordered(link.winfo_reqheight(), window.rtt_value)
+                    ordered(link.winfo_reqheight(), window.loss_value)
+                    for label in (window.rtt_value, window.loss_value, window.format_label):
+                        self.assertLessEqual(label.winfo_reqwidth(), round(label.cget("width") * scale) + 1)
+                    self.assertEqual(window.picture.cget("height"), 236)
+                    self.assertIn("1499.9", window.rtt_value.cget("text"))
+                    self.assertEqual(window.loss_value.cget("text"), "100.0%")
+                    self.assertIn(window.t("live_checking"), window.format_label.cget("text"))
+
+    def test_compact_layout(self):
+        self.check_layout(630, 1.5)
+
+    def test_standard_layout(self):
+        self.check_layout(682, 1.0)
+
     def test_speech_defaults_and_manual_override(self):
         window = self.open_receiver(True)
         self.assertEqual(window.backend.get(), "DeepFilterNet")

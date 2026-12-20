@@ -163,11 +163,27 @@ def phone(receiver):
         with context.wrap_socket(raw) as tls:
             actual = hashlib.sha256(tls.getpeercert(binary_form=True)).hexdigest()
             require(hmac.compare_digest(actual, pin), "Unexpected receiver certificate")
-            tls.sendall((receiver.token + "\n").encode("ascii"))
-            require(tls.recv(1) == b"F", "Receiver rejected the Float32 synthetic phone")
             from receiver import read_exact
-            read_exact(tls, 16)  # No remote control requests during hardware testing.
-            yield tls
+            import pcm_stream
+            tls.sendall(receiver.token.encode("ascii") + b"X" + pcm_stream.LOGIN)
+            require(tls.recv(1) == b"X", "Receiver rejected the framed synthetic phone")
+            read_exact(tls, 16)
+
+            class SyntheticPhone:
+                @staticmethod
+                def sendall(block):
+                    tls.sendall(b"\x42" + block)  # Float32 stereo
+
+                @staticmethod
+                def resume():
+                    # Wake a reader still waiting for the first post-mute
+                    # packet. Reply only after the old stream is drained.
+                    tls.sendall(b"\xc2")
+                    marker = read_exact(tls, 5)
+                    require(marker[:1] == pcm_stream.RESUME, "Missing PCM resume request")
+                    tls.sendall(marker)
+
+            yield SyntheticPhone()
 
 
 def tone(frequencies, amplitude):
@@ -290,9 +306,8 @@ def measure_delay(sender, clients):
     require(clients and all(c.timed is None for c in clients), "Expected idle capture clients")
     bursts = {20 + 20*i: 900 + 300*i for i in range(8)}
     packets = {hz: tone((hz, hz), .25) for hz in bursts.values()}
-    # Digital zero is a phone mute command in the receiver. Keep the
-    # adaptive buffer live between bursts with a signal below the onset
-    # threshold, so this measures steady-state delivery after startup.
+    # Keep the adaptive buffer live between bursts with a signal below
+    # the onset threshold, so this measures steady-state delivery.
     quiet = tone((200, 200), 2 ** -20)
     records = [deque(maxlen=4096) for _ in clients]
     sent = []
@@ -338,7 +353,10 @@ def exercise(receiver, send, clients, measure=False):
     stereo = (1000, 1500)
 
     def phase(name, sender, frequencies=(), muted=False, amplitude=.35):
+        resuming = receiver.controls.muted and not muted
         receiver.set_muted(muted)
+        if resuming and sender is not None:
+            sender.resume()
         packet = tone(frequencies, amplitude) if frequencies else SILENCE
         expected = () if muted or sender is None else frequencies
         reference = (array("f", (x * 10 ** (-6 / 20) for x in array("f", packet))).tobytes()
