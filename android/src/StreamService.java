@@ -10,6 +10,8 @@ import java.io.*;
 import java.net.*;
 import java.security.GeneralSecurityException;
 import java.util.Arrays;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import javax.net.ssl.*;
 
 /**
@@ -17,8 +19,12 @@ import javax.net.ssl.*;
  * screen or recreate the activity without interrupting an active session.
  */
 public final class StreamService extends Service {
-    static final String STOP = "local.airmic.phone.STOP";
-    static final String MUTE = "local.airmic.phone.MUTE";
+    final SessionControls controls = new SessionControls();
+    // Bluetooth routing belongs to the entire app. An old capture thread
+    // must finish undoing its route before a new session requests one.
+    private static final ReentrantLock captureLock = new ReentrantLock();
+    private final Object recorderLock = new Object();
+    private AudioRecord activeRecorder;
     private static final String CHANNEL = "mic";
     private static final int RATE = 48000;
     private static final int SAMPLES = RATE / 100; // 10 ms per packet
@@ -30,7 +36,7 @@ public final class StreamService extends Service {
     // Store IDs, not translated messages. The activity may be recreated in a
     // different language while an error or an active route is still visible.
     static int message;
-    volatile boolean live, muted, closing;
+    volatile boolean live, closing;
     volatile int level, gainDb;
     private volatile int sourceLabel;
     private volatile boolean sourceFallback, sourceWide, routing;
@@ -52,11 +58,11 @@ public final class StreamService extends Service {
                 .setSmallIcon(R.drawable.wave).setColor(getColor(R.color.accent))
                 .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
                 .setContentTitle(getString(!live ? R.string.notification_connecting :
-                        muted ? R.string.notification_muted : R.string.live))
+                        controls.muted() ? R.string.notification_muted : R.string.live))
                 .setContentText("AirMic  •  " + MicSettings.leftToRight(this, pairing.host.getHostAddress()));
         if (live) b.addAction(new Notification.Action.Builder(null,
-                getString(muted ? R.string.unmute : R.string.mute), command(MUTE)).build());
-        return b.addAction(new Notification.Action.Builder(null, getString(R.string.stop), command(STOP)).build()).build();
+                getString(controls.muted() ? R.string.unmute : R.string.mute), command(controls.muteAction())).build());
+        return b.addAction(new Notification.Action.Builder(null, getString(R.string.stop), command(controls.stop)).build()).build();
     }
 
     private void updateChannel() {
@@ -91,15 +97,11 @@ public final class StreamService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        String action = intent == null ? STOP : intent.getAction();
-        if (STOP.equals(action)) {
-            finishSession(0);
-        } else if (MUTE.equals(action)) {
-            if (live && !closing) {
-                muted = !muted;
-                updateNotification();
-            } else if (current == null) stopSelf();
-        } else if (current == null && pairing != null) {
+        String action = intent == null ? null : intent.getAction();
+        if (current == this && !closing) {
+            if (controls.stop.equals(action)) finishSession(0);
+            else if (live && controls.applyMute(action)) updateNotification();
+        } else if (current == null && !closing && pairing != null && SessionControls.START.equals(action)) {
             MicSettings.load(this);
             MicInput.load(this);
             current = this;
@@ -119,7 +121,11 @@ public final class StreamService extends Service {
             } catch (RuntimeException e) {
                 finishSession(R.string.start_error);
             }
-        } else if (current == null) stopSelf();
+        } else if (current == null) {
+            // A delayed notification can create a service after Stop. Do not
+            // capture, clear a previous error or discard a newer Start intent.
+            stopSelfResult(id);
+        }
         // An OS restart must never begin capturing audio without a new user action.
         return START_NOT_STICKY;
     }
@@ -190,6 +196,7 @@ public final class StreamService extends Service {
                     ? new int[]{raw, speech, basic} : new int[]{speech, basic};
         }
         for (int source : sources) {
+            if (closing) throw new IllegalStateException();
             AudioRecord recorder = null;
             try {
                 recorder = new AudioRecord(source, input.rate(), AudioFormat.CHANNEL_IN_MONO,
@@ -199,6 +206,7 @@ public final class StreamService extends Service {
                 input.prefer(recorder);
                 boolean wide = mode != MicSettings.STANDARD && MicInput.PHONE.equals(input.name)
                         && requestRoomPickup(recorder);
+                if (closing) throw new IllegalStateException();
                 recorder.startRecording();
                 if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
                     throw new IllegalStateException();
@@ -219,25 +227,42 @@ public final class StreamService extends Service {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             throw new SecurityException();
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
-        // Each pass owns one input route. A device change leaves readInput,
-        // releases the recorder and unwinds Bluetooth state before reacquiring.
-        // The TLS connection belongs to stream() and survives this transition.
-        while (!closing) {
-            MicInput input = MicInput.find(this, MicInput.selected);
-            try {
-                input.begin(this);
-                readInput(input, output);
-            } finally {
-                input.end();
+        try {
+            if (!captureLock.tryLock(2, TimeUnit.SECONDS)) throw new IllegalStateException();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(interrupted);
+        }
+        try {
+            while (!closing) {
+                InputChoice choice = MicInput.selected;
+                MicInput input = MicInput.find(this, choice);
+                try {
+                    input.begin(this);
+                    // A preset change reopens only the recorder. Changing the
+                    // device also unwinds Bluetooth. Both keep TLS and mute.
+                    while (!closing && choice == MicInput.selected) readPreset(input, choice, output);
+                } finally {
+                    input.end();
+                }
             }
+        } finally {
+            captureLock.unlock();
         }
     }
 
-    private void readInput(MicInput input, OutputStream output) throws IOException {
+    private void readPreset(MicInput input, InputChoice choice, OutputStream output) throws IOException {
         int mode = MicSettings.active.mode;
-        AudioRecord mic = openMic(mode, input);
+        routing = true;
+        routed = choice.displayName();
+        sourceLabel = level = gainDb = 0;
         MicGain gain = new MicGain();
+        AudioRecord mic = openMic(mode, input);
         try {
+            synchronized (recorderLock) {
+                if (closing) return;
+                activeRecorder = mic;
+            }
             lastWrite = SystemClock.elapsedRealtime();
             if (!live) {
                 live = true;
@@ -245,25 +270,13 @@ public final class StreamService extends Service {
             }
             long deadline = lastWrite + (input.bluetooth ? 15000 : 2500);
             boolean confirmed = false;
-            routed = input.name;
-            routing = true;
             short[] samples = new short[SAMPLES];
             byte[] packet = new byte[SAMPLES * 2];
-            while (!closing && input.name.equals(MicInput.selected)) {
+            while (!closing && choice == MicInput.selected) {
                 MicSettings settings = MicSettings.active;
-                if (settings.mode != mode) {
-                    // A change of input source requires a new recorder, but
-                    // the secure connection and mute state can stay intact.
-                    mic.release();
-                    mic = null;
-                    mode = settings.mode;
-                    mic = openMic(mode, input);
-                    confirmed = false;
-                    deadline = SystemClock.elapsedRealtime() + 3000;
-                    gain.reset();
-                    level = 0;
-                }
+                if (settings.mode != mode) return;
                 int count = mic.read(samples, 0, input.rate() / 100, AudioRecord.READ_BLOCKING);
+                if (closing || choice != MicInput.selected || mode != MicSettings.active.mode) return;
                 if (count <= 0) throw new IllegalStateException();
                 // A route request can succeed before Android switches mics.
                 // Send silence until the requested route is reported. The route
@@ -276,14 +289,14 @@ public final class StreamService extends Service {
                         throw new MicInput.Unavailable();
                 } else {
                     confirmed = true;
-                    if (!input.name.equals(MicInput.SYSTEM) && !input.bluetooth) routed = input.name;
-                    else routed = MicInput.describe(actual);
+                    if (MicInput.SYSTEM.equals(input.name) || MicInput.LEGACY.equals(input.name))
+                        routed = MicInput.describe(actual);
                     routing = false;
                 }
                 if (input.rate() == 8000) count = MicGain.expandSco(samples, count);
                 // The receiver expects signed little-endian 16-bit samples. Muting keeps
                 // the stream in sync by sending exactly the same number of silent samples.
-                if (muted || !ready || !input.name.equals(MicInput.selected)) {
+                if (controls.muted() || !ready || choice != MicInput.selected) {
                     Arrays.fill(packet, (byte)0);
                     gain.reset();
                     level = 0;
@@ -300,19 +313,31 @@ public final class StreamService extends Service {
                 if (closing) break;
                 // The user can mute or switch inputs while gain is being applied.
                 // Recheck before writing. Bytes already queued cannot be withdrawn.
-                if (muted || !input.name.equals(MicInput.selected)) Arrays.fill(packet, (byte)0);
+                if (controls.muted() || choice != MicInput.selected) Arrays.fill(packet, (byte)0);
                 output.write(packet, 0, count * 2);
                 lastWrite = SystemClock.elapsedRealtime();
             }
         } finally {
-            if (mic != null) mic.release();
+            synchronized (recorderLock) {
+                activeRecorder = null;
+            }
+            mic.release();
         }
     }
 
     private void closeResources() {
         closing = true;
         main.removeCallbacksAndMessages(null);
-        new Thread(() -> { try { socket.close(); } catch (IOException ignored) {} }).start();
+        new Thread(() -> {
+            try { socket.close(); } catch (IOException ignored) { }
+            // Closing the socket cannot unblock AudioRecord.read. Stop on a
+            // worker, and serialize against release in the recorder's finally.
+            synchronized (recorderLock) {
+                if (activeRecorder != null) {
+                    try { activeRecorder.stop(); } catch (IllegalStateException ignored) { }
+                }
+            }
+        }, "AirMic stop").start();
         if (wake != null && wake.isHeld()) wake.release();
         if (current == this) current = null;
     }

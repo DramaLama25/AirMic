@@ -1,4 +1,4 @@
-# AirMic 1.2 for Android
+# AirMic 1.2.1 for Android
 
 AirMic sends one microphone channel to a Windows receiver over your private network. The app requires Android 8.0 (API 26) or later and targets Android 15 (API 35). It does not require Google Play services.
 
@@ -26,9 +26,11 @@ Arabic and Urdu use a right-to-left layout. IP addresses and signed gain reading
 4. Check the displayed IP address against the receiver. Tap **Start microphone**. Grant microphone permission. On Android 13 and later, notification permission lets you mute or stop from the notification shade. AirMic will also work with those controls hidden.
 5. The phone meter shows the signal after phone gain. Adjust noise filters on the PC. On the phone, **Mute** continues capturing audio but sends silence, **Unmute** resumes sending audio, and **Stop** ends the stream and releases the mic. You can lock the screen while connected.
 
+The app and notification share the same controls. If you tap the same **Mute** command twice before the button updates, the mic stays muted. AirMic ignores delayed controls from previous connections. A new session starts unmuted.
+
 ## Mic settings
 
-AirMic remembers the input name, preset, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Switching presets reopens the recorder and can briefly interrupt the audio. The PC connection stays open when the new route succeeds.
+AirMic remembers the input name, preset, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
 
 - **Hands-free** starts with automatic leveling up to +24 dB. Place the phone on a desk with the microphone openings clear. The speech input requests a wide pickup field for the phone mic on Android 10 and later. Actual pickup depends on the device.
 - **Natural** requests unprocessed input if the phone reports support. It falls back to the speech input and then standard input. The live settings screen shows the input being used.
@@ -41,9 +43,11 @@ Connect a microphone to the Android device, then tap **Mic settings → Input**.
 
 **Phone mic** asks for the built-in mic. **Android default** permits automatic rerouting by Android. Bluetooth uses a headset audio source for all presets. On Android 8–11, AirMic requests 8 kHz mono headset audio and converts it to the 48 kHz stream format. This preserves timing but cannot restore high frequencies.
 
-For an explicitly chosen external mic, AirMic sends silence until Android reports a matching route. It stops if the selected device is unavailable or it detects the loss of a confirmed route. Reconnect it or select another input, then tap **Start microphone**. A Bluetooth connection can take several seconds.
+For an explicitly chosen external mic, AirMic sends silence until Android reports a matching route. It stops if the selected device is unavailable or it detects the loss of a confirmed route. Reconnect the mic, select the input again and tap **Start microphone**. A Bluetooth connection can take several seconds.
 
-AirMic remembers devices by display name. If two devices have the same name, the first match wins. AirMic checks the route reported by Android once per audio block, so a change can occur between checks. If recording from the wrong mic would be sensitive, tap **Stop** before connecting or disconnecting hardware. Verify the input after restarting.
+If two devices share a name, look for a temporary number such as `(#23)` in **Input**. Select the numbered device you want. Android can change the number after a reconnect, so you may need to select the mic again. AirMic saves the name and whether it was shared. If the app process restarts and the name was shared when you chose it, or it matches several devices now, select the input again before starting.
+
+AirMic checks the route reported by Android once per audio block, so a change can occur between checks. If recording from the wrong mic would be sensitive, tap **Stop** before connecting or disconnecting hardware. Verify the input after restarting.
 
 The app keeps pairing information only in memory. To reconnect after a disconnect, use **Start microphone** again. If the receiver restarts or the PC identity changes, scan the new QR first. If your phone kills the app in the background, check its battery management settings. Some Android devices pause recording during calls or when other apps request the mic.
 
@@ -57,13 +61,13 @@ If pairing fails, check camera access and make sure the complete QR is visible w
 
 Follow [the build instructions](../BUILD.md) before running tests. Each check covers a different part of the audio path.
 
-- [Host tests](test.ps1) exercise generated QR images, address validation, certificate pinning, authentication replies and synthetic PCM samples. They also check gain, peak limiting, silent and partial blocks, and conversion of legacy Bluetooth samples.
+- [Host tests](test.ps1) exercise generated QR images, address validation, certificate pinning, authentication replies and synthetic PCM samples. They also check gain, peak limiting, silent and partial blocks, and conversion of legacy Bluetooth samples. The control tests simulate duplicate taps, delayed commands from earlier sessions, reordered inputs, missing devices and repeated device names.
 - From this Android directory, run `python test/locales.py` with Python 3 to compare every translation with the English string IDs, format arguments, Java references and system language list. This checks resource coverage. To check layout and wording, switch languages on a device and inspect the pairing screen, input picker, gain settings and live notification.
 - Run `python test/themes.py` to check text and meter color contrast in both palettes. On a device, switch themes while streaming, with **Mic settings** open and the microphone muted. Verify that the PC remains connected, the input and gain stay selected, and the phone continues sending silence until you unmute.
 - [Receiver integration test](test/pc_test.py) runs the Windows receiver on loopback and compares ten PCM blocks byte for byte. Its Java client can retry QR decoding in aligned-image mode. The phone scanner instead requests another camera frame.
 - An Android 15 emulator test of a development build covered an in-place upgrade, preset selection and gain persistence after a cold launch. It used no physical microphone. These checks do not establish sound quality, latency or compatibility with a particular phone or headset.
 
-On a real phone, test camera focus and input selection. While streaming, lock the screen and confirm that the receiver continues getting audio. Check mute, unmute and stop separately. Test each wired, USB and Bluetooth device you intend to use. In a private test session, disconnect an explicitly selected external mic and confirm that the stream stops. Phone power management, competing apps and vendor audio processing can change the result.
+On a real phone, test camera focus and input selection. While streaming, lock the screen and confirm that the receiver continues getting audio. Mute from the notification, change presets and confirm that the receiver stays silent until you unmute. Stop and immediately restart, then check the selected input and Bluetooth audio again. Test each wired, USB and Bluetooth device you intend to use. In a private test session, disconnect an explicitly selected external mic and confirm that the stream stops. Phone power management, competing apps and vendor audio processing can change the result.
 
 ZXing Core is used under the Apache License 2.0. See [the notices](NOTICES.txt) and [the license](ZXING-LICENSE.txt), also available in the app under **Open source licenses**.
 

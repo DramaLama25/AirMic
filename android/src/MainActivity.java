@@ -166,7 +166,9 @@ public final class MainActivity extends Activity {
             if (!resumed) return;
             if (scanner == null) {
                 StreamService s = StreamService.current;
-                String key = (s == null ? "idle" : !s.live ? "starting" : s.muted ? "muted" : "live")
+                // Include the control identity. Two rapid state changes can
+                // leave the same button label with a different command.
+                String key = (s == null ? "idle" : !s.live ? s.controls.stop : s.controls.muteAction())
                         + StreamService.message + StreamService.pairing;
                 if (!key.equals(previous)) {
                     previous = key;
@@ -175,7 +177,7 @@ public final class MainActivity extends Activity {
                 if (meter != null) meter.invalidate();
                 if (activeInput != null) {
                     String name = s != null && s.live ? s.routeLabel(MainActivity.this)
-                            : MicInput.label(MainActivity.this, MicInput.selected);
+                            : MicInput.label(MainActivity.this, MicInput.selected.displayName());
                     if (!name.contentEquals(activeInput.getText())) activeInput.setText(name);
                 }
                 if (liveGain != null) updateLevels(s);
@@ -187,11 +189,12 @@ public final class MainActivity extends Activity {
     private void drawHome(StreamService s) {
         header();
         Pairing pair = StreamService.pairing;
+        boolean muted = s != null && s.controls.muted();
         String status = getString(pair == null ? R.string.pair_title : s == null ? R.string.ready :
-                !s.live ? R.string.connecting : s.muted ? R.string.muted : R.string.live);
-        text(page, status, 29, s != null && s.muted ? warning : textColor, 32, true);
+                !s.live ? R.string.connecting : muted ? R.string.muted : R.string.live);
+        text(page, status, 29, muted ? warning : textColor, 32, true);
         String explain = getString(pair == null ? R.string.pair_help : s == null ? R.string.ready_help :
-                !s.live ? R.string.connecting_help : s.muted ? R.string.muted_help : R.string.live_help);
+                !s.live ? R.string.connecting_help : muted ? R.string.muted_help : R.string.live_help);
         text(page, explain, 16, secondaryText, 9, false);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -203,7 +206,7 @@ public final class MainActivity extends Activity {
         meter = new Meter();
         add(panel, meter, -1, dp(68), 8);
         micSummary = text(panel, MicSettings.active.summary(this), 14, secondaryText, 8, false);
-        activeInput = text(panel, MicInput.label(this, MicInput.selected), 14, textColor, 4, false);
+        activeInput = text(panel, MicInput.label(this, MicInput.selected.displayName()), 14, textColor, 4, false);
         if (StreamService.message != 0) text(page, getString(StreamService.message), 15, warning, 16, false);
         page.addView(new Space(this), 1, dp(12));
         if (s == null) {
@@ -220,9 +223,12 @@ public final class MainActivity extends Activity {
             license.setMinimumHeight(dp(44));
             license.setOnClickListener(v -> showNotices());
         } else {
-            if (s.live) action(getString(s.muted ? R.string.unmute : R.string.mute), true, v -> command(StreamService.MUTE));
+            if (s.live) {
+                String muteAction = s.controls.muteAction();
+                action(getString(muted ? R.string.unmute : R.string.mute), true, v -> command(muteAction));
+            }
             action(getString(R.string.mic_settings), false, v -> showSettings());
-            action(getString(R.string.stop), !s.live, v -> command(StreamService.STOP)).setTextColor(s.live ? getColor(R.color.stop_text) : onAccent);
+            action(getString(R.string.stop), !s.live, v -> command(s.controls.stop)).setTextColor(s.live ? getColor(R.color.stop_text) : onAccent);
         }
     }
 
@@ -231,11 +237,11 @@ public final class MainActivity extends Activity {
         // after phone gain, before any processing by the Windows receiver.
         // A value of one keeps log10 defined when the input is silent.
         boolean streaming = s != null && s.live;
-        int peak = streaming && !s.muted ? s.level : 0;
+        int peak = streaming && !s.controls.muted() ? s.level : 0;
         int db = (int)Math.round(20 * Math.log10(Math.max(1, peak) / 32768.0));
         liveLevel.setProgress(Math.max(0, 60 + db));
         String out = db <= -60 ? getString(R.string.quiet) : MicSettings.decibels(this, db, false);
-        liveGain.setText(!streaming ? getString(R.string.meter_idle) : s.muted ? getString(R.string.muted) :
+        liveGain.setText(!streaming ? getString(R.string.meter_idle) : s.controls.muted() ? getString(R.string.muted) :
                 getString(R.string.meter_live, out, MicSettings.decibels(this, s.gainDb, false)));
         liveGain.setTextColor(db >= -2 ? warning : accent);
         sourceName.setText(streaming ? s.routeLabel(this) + "  •  " + s.sourceDescription(this) : getString(R.string.saved));
@@ -244,14 +250,13 @@ public final class MainActivity extends Activity {
     private void pickInput(Button button) {
         java.util.List<MicInput> devices = MicInput.available(this);
         String[] names = new String[devices.size()];
-        int checked = -1;
+        int checked = MicInput.selected.resolve(devices);
         for (int i = 0; i < devices.size(); i++) {
-            names[i] = MicInput.label(this, devices.get(i).name);
-            if (devices.get(i).name.equals(MicInput.selected)) checked = i;
+            names[i] = MicInput.label(this, InputChoice.pick(devices, i).displayName());
         }
         inputDialog = new AlertDialog.Builder(this).setTitle(R.string.choose_mic)
                 .setSingleChoiceItems(names, checked, (dialog, index) -> {
-                    MicInput.select(this, devices.get(index).name);
+                    MicInput.select(this, InputChoice.pick(devices, index));
                     button.setText(getString(R.string.input_button, names[index]));
                     dialog.dismiss();
                 })
@@ -285,7 +290,7 @@ public final class MainActivity extends Activity {
         input.setMinHeight(dp(50));
         input.setPadding(dp(10), dp(6), dp(10), dp(6));
         input.setTextSize(15);
-        input.setText(getString(R.string.input_button, MicInput.label(this, MicInput.selected)));
+        input.setText(getString(R.string.input_button, MicInput.label(this, MicInput.selected.displayName())));
         input.setOnClickListener(v -> pickInput(input));
         add(body, input, -1, -2, 12);
 
@@ -352,7 +357,7 @@ public final class MainActivity extends Activity {
             // Switching to manual starts near the current gain, so it
             // won't jump straight to the maximum auto setting.
             StreamService s = StreamService.current;
-            int manual = s != null && s.live && !s.muted ? s.gainDb : Math.min(old.db, 12);
+            int manual = s != null && s.live && !s.controls.muted() ? s.gainDb : Math.min(old.db, 12);
             MicSettings selected = new MicSettings(old.mode, checked, checked ? 24 : manual);
             selected.save(this);
             slider.setProgress(selected.db);
@@ -424,7 +429,7 @@ public final class MainActivity extends Activity {
         pendingStart = !resumed;
         if (pendingStart) return;
         try {
-            startForegroundService(new Intent(this, StreamService.class));
+            startForegroundService(new Intent(this, StreamService.class).setAction(SessionControls.START));
         } catch (RuntimeException e) {
             StreamService.message = R.string.allow_mic_settings;
         }
@@ -488,7 +493,7 @@ public final class MainActivity extends Activity {
         Meter() { super(MainActivity.this); }
         @Override protected void onDraw(Canvas canvas) {
             StreamService s = StreamService.current;
-            boolean live = s != null && s.live && !s.muted;
+            boolean live = s != null && s.live && !s.controls.muted();
             if (live) {
                 System.arraycopy(history, 1, history, 0, history.length - 1);
                 history[history.length - 1] = (float)Math.sqrt(s.level / 32768.0);
