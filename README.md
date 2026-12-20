@@ -1,10 +1,10 @@
 # AirMic Studio · Android stereo microphone for Windows
 
-**Experimental branch** · [Set up Studio](docs/STUDIO.md) · [Build both apps](BUILD.md) · [Windows USB input](docs/DRIVER.md)
+**Experimental branch** · [Quick start in 11 languages](docs/STUDIO-START.md) · [Set up Studio](docs/STUDIO.md) · [Build both apps](BUILD.md) · [Windows USB input](docs/DRIVER.md)
 
-Turn an Android 8+ phone, headset or external mic into a Windows recording input over Wi-Fi or USB tethering. Studio 0.2 carries uncompressed 48 kHz stereo Float32 by default, with mono and 16-bit capture fallbacks. On congested Wi-Fi you can choose encrypted Opus with one-frame loss recovery. You can also start, mute and stop a paired mic with Quick Settings or the home-screen widget. Use the local WAV stream in OBS or the private USB/IP test input for calls. Optional speech filters include DeepFilterNet3, RNNoise and speaker echo cancellation.
+Turn an Android 8+ phone, headset or external mic into a Windows recording input over Wi-Fi or USB tethering. Studio 0.3 carries uncompressed 48 kHz stereo Float32 by default, with mono and 16-bit capture fallbacks. On congested Wi-Fi you can choose encrypted Opus with one-frame loss recovery. You can also start, mute and stop a paired mic with Quick Settings or the home-screen widget. Use the local WAV stream in OBS or the private USB/IP test input for calls. Optional speech filters include DeepFilterNet3, RNNoise and speaker echo cancellation.
 
-Use the matching **AirMic Studio** apps. Studio installs alongside AirMic on Android. Close other receivers on Windows. The standalone EXE bundles Python and the Studio APK.
+Use the matching **AirMic Studio** apps. Studio installs alongside AirMic on Android. Close other receivers on Windows. The standalone EXE bundles Python and the Studio APK. Tap the nearby PC on your phone, compare both codes and approve on both screens. QR and PIN pairing are also available. If Windows needs the USBip client, the optional setup button checks the vendor download before opening its installer.
 
 The USB helper uses a shared private test ID. **Do not distribute the USB-enabled EXE or helper.** See [test results and limitations](docs/STUDIO.md#what-was-checked). The [public downloads](https://github.com/DramaLama25/AirMic/releases/latest) and [translated installation website](https://dramalama25.github.io/AirMic/) cover the earlier AirMic version. They cannot pair with Studio.
 

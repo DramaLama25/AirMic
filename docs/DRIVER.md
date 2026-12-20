@@ -6,8 +6,8 @@
 
 ## Using a prepared test PC
 
-1. Close other AirMic receivers. Start the private Windows build and choose **AirMic Studio USB mic** under **Audio output**. The optional `--usb-mic` flag selects this route at startup. The filename has no effect.
-2. On Android, scan the pairing QR inside Studio or use **Find PC** on both devices. Tap **Start microphone**. The phone connects over the selected private network.
+1. Close other AirMic receivers. Start the private Windows build and click **Use as USB mic** or choose **AirMic Studio USB mic** under **Audio output**. The optional `--usb-mic` flag selects this route at startup. The filename has no effect.
+2. On Android, tap the nearby PC, compare both the ID and the six-digit code and approve on the phone and PC. You can also scan the pairing QR inside Studio or use **Find PC** on both devices. Tap **Start microphone**. The phone connects over the selected private network.
 3. In Windows Sound or a call app's microphone picker, look for **Line (AirMic Studio)**. It may have a number, such as **Line (2- AirMic Studio)**. Keep the speaker output on the device you normally use. Only the USB capture device is added. Windows may automatically make it the default recording device.
 4. To stop the virtual device, choose another route or close the receiver. The Android Stop control stops the incoming audio. The Windows input stays open and sends silence while the USB route remains selected. If attachment fails, check the driver, close duplicate sessions and choose **Refresh**.
 
@@ -36,7 +36,9 @@ In the earlier mono experiment, a USB microphone terminal produced a correct exc
 
 Use an isolated Windows 11 x64 test machine where possible. Record all default devices and create a restore point first. The installation requires administrator approval. **USB 3.0 root hubs restart during setup**, so finish disk transfers and pause work involving USB peripherals. See the [upstream instructions](https://github.com/vadimgrn/usbip-win2/tree/v.0.9.8.1#install-usbip). Keep Secure Boot, memory integrity and signature enforcement enabled.
 
-Use the official x64 0.9.8.1 installer, with just main files and the client. Verify its Windows signature and release SHA-256 `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`. Verify the installed USBip host controller and driver signatures. Complete a restart if Windows requests one. Never install a test certificate or use a driver testing mode. Do not replace an existing USB/IP installation without reviewing its other users.
+If the packaged helper is present on a supported Windows x64 PC without USBip, click **Set up USB mic**. Only after confirmation does [the setup worker](../pc/input_setup.py) download the official 0.9.8.1 x64 client from GitHub. It checks the size, SHA-256, valid Windows signature and signer certificate thumbprint before starting the interactive administrator-approved vendor wizard. The installer remains separate. It can install the required Microsoft C++ runtime. Studio requests no automatic reboot and prevents USB attachment for the rest of that session. Restart Windows manually before reopening Studio. The wizard installs system drivers and a detach-on-reboot task. If you already have a partial or older install, review it manually before changing anything.
+
+For manual setup use the official x64 0.9.8.1 installer, with just main files and the client. Verify its Windows signature and release SHA-256 `38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a`. Verify the installed USBip host controller and driver signatures. Complete a restart if Windows requests one. Never install a test certificate or use a driver testing mode. Do not replace an existing USB/IP installation without reviewing its other users.
 
 Start with [BUILD.md](../BUILD.md), including the matching Android APK and Python dependencies. Use Rust 1.88+ with the Windows x64 MSVC toolchain. Run the following in the same PowerShell session from the repository root. Cargo fetches dependencies on the first run.
 
@@ -55,11 +57,13 @@ If you use a custom Cargo target directory, point `$helper` at that directory's 
 & $python .\pc\test_usb_hardware.py $helper --exclusive
 ~~~
 
+Append `--measure-delay` to time synthetic markers from the local TLS send to Windows capture callbacks. The measurement includes client buffering and excludes physical phone, network transit and call software. Append `--low-latency` to test the optional adaptive USB reserve. With both flags the hardware harness tests the fast mode and reports its timing. [Studio usage notes](STUDIO.md#windows-setup-and-delay) cover the corresponding app option.
+
 The test opens only the explicitly named Studio input. It requires two simultaneous shared clients. The optional `--exclusive` step also checks native PCM32. No test recording is written to disk. Check that the input disappears afterward. Run the EXE separately for the [live phone check](#verify-the-phone-signal).
 
 ## Results and limitations
 
-A Float32-only USB descriptor enumerated on the test PC but failed to produce a Windows recording input. The 0.2 packaged build passed Opus from the x86_64 Android emulator through two Windows capture clients. The PCM32 build passed shared Float32 and exclusive PCM32 capture, including channel separation, swapped tones, sub-16-bit levels, mute, resume, digital silence, disconnect and removal. See [test results](STUDIO.md#what-was-checked). Earlier live mono results do not establish native stereo or high-resolution capture on any Android phone.
+A Float32-only USB descriptor enumerated on the test PC but failed to produce a Windows recording input. The 0.2 and 0.3 packaged builds passed Opus from the x86_64 Android emulator through two Windows capture clients. The PCM32 build passed shared Float32 and exclusive PCM32 capture, including channel separation, swapped tones, sub-16-bit levels, mute, resume, digital silence, disconnect and removal. See [test results](STUDIO.md#what-was-checked). Earlier live mono results do not establish native stereo or high-resolution capture on any Android phone.
 
 ## Before publishing the USB build
 

@@ -100,4 +100,7 @@
     <string name="setup_help">连接帮助</string>
     <string name="setup_steps">在 Windows 版 AirMic Studio 中，选择手机正在使用的网络。\n\n先在电脑上点击“%1$s”，再在手机上点击同一按钮。确认两端显示的编号一致后，输入 8 位 PIN 码。也可以直接扫描二维码。\n\n点按“%2$s”。在电脑的通话应用中，选择 AirMic Studio 显示的麦克风。</string>
     <string name="discovery_help">找不到电脑？访客 Wi-Fi 和部分 VPN 可能会阻止设备发现。请检查 Windows 防火墙是否允许 AirMic Studio 通过专用网络通信。也可以尝试扫描二维码或使用 USB 网络共享。</string>
+    <string name="nearby_pcs">附近的电脑 · 点按即可配对</string>
+    <string name="pair_compare">请核对两台设备上显示的电脑编号和验证码。两项都一致时，先在这里点按“确定”，再在电脑上同意配对。</string>
+    <string name="pair_failed">配对失败或请求已过期。请重试或扫描二维码。</string>
 </resources>

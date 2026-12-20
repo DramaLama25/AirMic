@@ -1,20 +1,32 @@
-# AirMic Studio 0.2 for Android and Windows
+# AirMic Studio 0.3 for Android and Windows
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
 **Private USB test.** The USB helper in this build still uses the shared [1209:0002 test ID](https://pid.codes/1209/0002/). Keep the USB-enabled EXE and helper private. The source is open under the [MIT license](../LICENSE). The current public AirMic downloads and translated installation site cover the earlier version.
+
+[Quick start in 11 languages](STUDIO-START.md)
 
 ## First connection
 
 1. Close the other Windows receiver and open **AirMic-Studio.exe**. Python is bundled. Use a trusted private network. The receiver starts in stream-only mode and does not play through your speakers.
 2. Install **AirMic-Studio.apk** on Android 8 or newer. You can also use **Save APK** in the receiver and transfer the file by USB. Confirm that the app title says **AirMic Studio**.
 3. Put both devices on the same home network. Ethernet on the PC works too. For a wired connection, use a USB data cable, tap **Set up USB**, turn on Android USB tethering, then choose the new network in the Windows receiver. Tethering may use mobile data. Android USB debugging is unnecessary.
-4. Either scan the receiver's pairing QR inside Studio or tap **Find PC** on both devices. Compare the entire 12-character ID before entering the eight-digit PIN. A PIN works once, lasts up to 90 seconds and allows five attempts. Search again if the list times out. The QR works on networks that block broadcasts.
+4. Tap the nearby PC shown in Studio. Check the entire 12-character PC ID and six-digit code on **both** screens. If they match, tap **OK** on Android, then **Allow** on Windows within 30 seconds. Decline any unexpected or mismatched request. You can also scan the pairing QR inside Studio.
 5. On the phone tap **Start microphone** and allow microphone access. Check the phone meter and the format displayed while live. Pairing alone never starts a recording.
-6. For calls, choose **AirMic Studio USB mic** under **Audio output** on Windows. Select **Line (AirMic Studio)** in the call app. Windows can add a number such as **Line (2- AirMic Studio)** or make it the default input. Keep your usual speakers. If the route is missing, see [driver setup](DRIVER.md#reproduce-the-private-test). The prepared test PC already has USB/IP.
+6. For calls, click **Use as USB mic** or choose **AirMic Studio USB mic** under **Audio output** on Windows. Select **Line (AirMic Studio)** in the call app. Windows can add a number such as **Line (2- AirMic Studio)** or make it the default input. Keep your usual speakers. If the route is missing, see [driver setup](DRIVER.md#reproduce-the-private-test). The prepared test PC already has USB/IP.
 7. For OBS, VLC or FFmpeg you can instead use **Copy local stream URL** and open the URL as a network stream on the same PC. The address changes when the receiver reopens. An output named for headphones or speakers is monitoring only. Use headphones to avoid feedback.
 
-The wired phone connection and the Windows USB mic are independent. Tethering carries network traffic over a cable. The virtual mic uses the USB/IP client on Windows even when the phone is on Wi-Fi. Studio does not install drivers or change playback settings.
+The wired phone connection and the Windows USB mic are independent. Tethering carries network traffic over a cable. The virtual mic uses the USB/IP client on Windows even when the phone is on Wi-Fi. Studio leaves playback settings alone.
+
+### When your PC doesn't appear
+
+The unpaired Android home screen searches for up to 20 seconds each time you return to it. Local broadcast can be blocked on guest networks, hotspots, VPNs and some tethering connections. Scan the pairing QR instead. For a camera-free alternative, tap **Find PC** on both devices. Compare the entire 12-character ID before entering the eight-digit PIN. Each PIN works once, lasts up to 90 seconds and permits five attempts. To disable nearby requests, launch the receiver with `--no-nearby`. Manual QR and PIN remain available.
+
+### Windows setup and delay
+
+On a supported x64 PC without USBip, **Set up USB mic** offers to download [USBip 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) from GitHub. Stop file transfers first. USB devices, including external drives, may reconnect. Studio verifies the download, then opens the vendor installer with administrator approval. Review the client components and any required Microsoft runtime. Restart Windows manually after installation, then reopen Studio. Use the local WAV stream to skip driver setup entirely. For an existing or incomplete installation, see [driver instructions](DRIVER.md#reproduce-the-private-test).
+
+Keep the default buffering for calls. For experiments, launch `AirMic-Studio.exe --low-latency` and select the USB mic. The USB buffer starts with one 10 ms block, adding a block after each underrun up to three. A reset on mute or reconnect restores the short buffer. This option can cause more gaps on unstable connections. Launch without the flag for the usual three-block reserve. The flag alone does not attach a device. Total latency also includes Android capture, the network, Windows and the calling app.
 
 ## Wi-Fi, mono and shortcuts in Studio 0.2
 
@@ -50,12 +62,23 @@ In its default mode Studio sends 480 frames of interleaved Float32 every 10 ms o
 - A Java client using the Android encoder and Windows receiver exchanged 4,800 synthetic stereo frames over encrypted loopback. Every unfiltered sample matched, including detail below a 16-bit step. FFmpeg decoded the local WAV stream.
 - On the Windows test PC, independent 1,000 Hz and 1,500 Hz signals stayed on the correct channels, including after a swap. Both shared clients and the exclusive client detected sub-16-bit tones. The exclusive test matched full 10 ms PCM32 blocks. Mute, digital silence and disconnect produced silence. Closing the helper removed the input and left all default audio roles unchanged.
 - The packaged EXE passed a separate test using its own pairing QR. A synthetic sender enabled the embedded DeepFilterNet worker through the phone controls, disabled it and reconnected. Both shared and exclusive capture passed again. In a separate phase the APK’s own native encoder sent synthetic Opus audio through this EXE into two simultaneous Windows recording clients. Both captured distinct tones before and after the channel swap. No physical microphone or speaker was used.
-- The Android 15 emulator paired using a forwarded discovery announcement and PIN. An emulator-only test exercised the APK’s actual x86_64 Opus encoder over UDP with swapped tones, PC mute, resume and silence. Windows tests cover duplicate, reordered, missing and stale datagrams. The Android app also started and stopped a session from the Quick Settings tile. The notification timer was active. The home-screen widget passed start, mute, unmute and stop checks on Android 15. Android 16 notification promotion and ARM performance remain unverified. Host tests cover wrong PINs, cancellation, stale controls, unsupported formats and lost routes. The model and filter checks use synthetic input.
+- The Android 15 emulator paired using a forwarded discovery announcement and PIN. Studio 0.3 also paired with a forwarded nearby reply, verified matching codes and dismissed a pending comparison on early PC decline. The broadcast path on a real phone network remains unverified. Separate tests verified the official driver download and its signature. Setup, cancellation and pending restart were simulated. The test PC already had the driver, so the new installer flow was not run live. An emulator-only test exercised the APK’s actual x86_64 Opus encoder over UDP with swapped tones, PC mute, resume and silence. Windows tests cover duplicate, reordered, missing and stale datagrams. The Android app also started and stopped a session from the Quick Settings tile. The notification timer was active. The home-screen widget passed start, mute, unmute and stop checks on Android 15. Android 16 notification promotion and ARM performance remain unverified. Host tests cover wrong PINs, cancellation, stale controls, unsupported formats and lost routes. The model and filter checks use synthetic input.
+
+### Windows timing sample
+
+The packaged 0.3 EXE received uncompressed synthetic audio locally with voice filters off. The test clock ran from sending each tone to the first recording callback containing it. Each Windows client detected all eight markers per run. A single short run in each mode gave these medians.
+
+| USB buffering | Shared Float32, client 1 | Shared Float32, client 2 | Exclusive PCM32 |
+| --- | ---: | ---: | ---: |
+| Default | 11.6 ms | 11.6 ms | 15.2 ms |
+| Experimental `--low-latency` | 29.7 ms | 29.7 ms | 15.6 ms |
+
+The shorter starting reserve did **not** improve measured delay on the test PC. The two shared clients ran together. The exclusive client ran separately. These measurements include Windows client buffering and exclude the phone, Wi-Fi, speech filters and call software. Expect variation between runs and computers. The [hardware test](DRIVER.md#reproduce-the-private-test) uses a high-resolution clock. Earlier timings made with the coarse Windows tick counter have been discarded.
 
 **Still to check on your phone.** Place a sound near opposite ends in turn, then compare the left and right meters in a stereo recorder. Repeat with an external stereo mic if available. Check the active input, lock screen, mute and reconnect. Neither app can certify the physical converter's precision. Phone acoustics, real-network delay and dropouts remain unmeasured.
 
 ## Comparison and scope
 
-[Micstream's site](https://micstream.io/) describes 48 kHz Float32 delivery to Windows and PC-side DeepFilterNet. Its [Android listing](https://play.google.com/store/apps/details?id=com.totech.phoneasmic) describes Opus, UDP and packet loss recovery. Studio implements the Android-to-Windows workflow independently. Its default TLS stream preserves unfiltered samples exactly. The optional [Opus](https://opus-codec.org/) mode uses authenticated UDP with redundant frames. The two apps can use different buffering and loss-recovery strategies. No competitor code was used. Studio has opt-in discovery, a separately installed USB/IP client and a temporary recording input. There is no matching one-click signed driver installer, iOS app, Linux client or verified latency comparison.
+[Micstream's site](https://micstream.io/) describes 48 kHz Float32 delivery to Windows and PC-side DeepFilterNet. Its [Android listing](https://play.google.com/store/apps/details?id=com.totech.phoneasmic) describes Opus, UDP and packet loss recovery. Studio implements the Android-to-Windows workflow independently. Its default TLS stream preserves unfiltered samples exactly. The optional [Opus](https://opus-codec.org/) mode uses authenticated UDP with redundant frames. The two apps can use different buffering and loss-recovery strategies. No competitor code was used. Studio offers nearby discovery and guided setup of an existing signed USB/IP client. The input lasts while the USB route is selected. Micstream uses a dedicated driver. Studio has no direct comparison of phone-to-app latency, iOS app or Linux receiver.
 
 See [the protocol](DESIGN.md), [build instructions](../BUILD.md) and [USB test and rollback](DRIVER.md). OpenAI Codex generated the implementation, tests, translations and documentation under the direction of [DramaLama25](https://github.com/DramaLama25). Third-party libraries and models retain their own licenses.

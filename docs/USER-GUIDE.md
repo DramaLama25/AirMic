@@ -4,7 +4,7 @@ Use an Android 8+ phone as a live microphone on a Windows 11 x64 PC. AirMic runs
 
 The original application code, tests, translations and documentation were generated with OpenAI Codex under human direction. See the [project overview](../README.md) for testing limits and credits.
 
-See the [Studio setup guide](STUDIO.md). The [translated installation guides](install/README.md) describe the previous apps. The Windows language menu includes an automatic option. On Android 13 and later, open Settings → Apps → AirMic Studio → Language. Device names and system prompts follow the operating system.
+See the [Studio setup guide](STUDIO.md) and [quick start in 11 languages](STUDIO-START.md). The [translated installation guides](install/README.md) describe the previous apps. The Windows language menu includes an automatic option. On Android 13 and later, open Settings → Apps → AirMic Studio → Language. Device names and system prompts follow the operating system.
 
 **No Python installation required.** The standalone Windows EXE includes its own Python 3.12 runtime, libraries and the signed Android APK. You only need to install Python separately to build or run the Windows app from source.
 
@@ -16,13 +16,13 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 
 1. Close any earlier receiver. Join the same trusted network or use USB tethering. Open the Studio receiver and select the network shared with the phone.
 2. Install the Studio APK alongside the original app. Transfer the APK by USB or choose **Get Android app** on a trusted network and scan the temporary download code in a camera app.
-3. Return to pairing and scan the new QR inside **AirMic Studio**, or choose **Find PC** on both screens. Verify the 12-character ID before entering the one-time PIN.
+3. On the unpaired phone, tap the nearby PC. If its ID and six-digit code match both screens, tap **OK** and click **Allow** on Windows. You can also scan the new QR inside **AirMic Studio**, or choose **Find PC** on both screens. Verify the 12-character ID before entering the one-time PIN.
 4. Tap **Start microphone** on the phone and allow microphone access. Notifications give you quick access to Mute and Stop. Repeating the same Mute action keeps the mic muted. Commands from an earlier connection expire. Each new session starts unmuted. Speak normally and check that the PC meter moves.
 5. Check **Audio output**. Studio starts in stream-only mode. Choose a route for calls using the table below.
 
 ## Wi-Fi compression and quick controls
 
-Studio 0.2 adds a mono preference, an optional lower-data Wi-Fi mode and Android quick controls. The default uncompressed stream preserves the most detail. See [Wi-Fi, mono and shortcuts](STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) for setup and tradeoffs. If Opus cannot connect, check local network access for the Windows receiver. UDP normally uses port 48765 and may use a different local port if that one is unavailable. Switch Opus off to return to the TLS stream.
+Studio includes a mono preference, an optional lower-data Wi-Fi mode and Android quick controls. The default uncompressed stream preserves the most detail. See [Wi-Fi, mono and shortcuts](STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) for setup and tradeoffs. If Opus cannot connect, check local network access for the Windows receiver. UDP normally uses port 48765 and may use a different local port if that one is unavailable. Switch Opus off to return to the TLS stream.
 
 ## Hands-free use and external mics
 
@@ -45,7 +45,7 @@ Match the two selections below. Keep the call app’s **speaker** on your usual 
 
 ### Private USB test
 
-See [USB driver setup](DRIVER.md#reproduce-the-private-test) if the signed USB/IP client is missing. Open Studio and choose the USB route before opening the call app.
+Use **Set up USB mic** on supported x64 PCs if the signed USB/IP client is missing. First stop any file transfers, as USB devices may reconnect. See [USB driver setup](DRIVER.md#reproduce-the-private-test). After a manual restart, open Studio and click **Use as USB mic** before opening the call app.
 
 Windows can make AirMic the default microphone. If the call app still uses a previous input, select the input containing **AirMic** directly. [Check that input while muting and unmuting the phone](DRIVER.md#verify-the-phone-signal). If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
 
@@ -53,7 +53,7 @@ Windows can make AirMic the default microphone. If the call app still uses a pre
 
 ### Using an existing virtual audio cable
 
-If a compatible cable is already installed, you can still use it. Choose the playback end under **Audio output** and the recording end in your call app. Keep system sounds on headphones or speakers. AirMic Studio does not download or install drivers.
+If a compatible cable is already installed, you can still use it. Choose the playback end under **Audio output** and the recording end in your call app. Keep system sounds on headphones or speakers. Studio does not install a virtual cable.
 
 If a newly connected device is missing, click **Refresh**. This keeps the pairing code and phone session. If the meters move in AirMic but the call is silent, check the selected input and **Settings → Privacy & security → Microphone → Let desktop apps access your microphone**.
 

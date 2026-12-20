@@ -18,6 +18,10 @@ class RouteTests(unittest.TestCase):
     def setUp(self):
         self.ui = SimpleNamespace(t=Labels("en"), current=app.NONE, devices={app.NONE: None},
                                   usb=None, usb_available=False, explain=Mock(), sound=Mock())
+        self.ui.setup_result = self.ui.setup_thread = self.ui.usb_state = None
+        self.ui.network = Mock()
+        self.ui.input_action = lambda: app.App.input_action(self.ui)
+        self.available = self.enterContext(patch.object(app.input_setup, "available", return_value=False))
         self.helper = Mock()
         self.helper.is_file.return_value = False
         self.enterContext(patch.object(app.usb_mic, "HELPER", self.helper))
@@ -43,11 +47,77 @@ class RouteTests(unittest.TestCase):
         self.helper.is_file.return_value = True
         self.check_labels("usb_missing")
         self.ui.usb_available = True
-        self.check_labels("route_usb")
+        self.check_labels("route_usb", "input_use")
         self.assertEqual(self.ui.current, app.NONE)
         self.ui.current = app.USB
         self.ui.usb = SimpleNamespace(state="ready")
         self.check_labels("usb_ready")
+        self.open_file.assert_not_called()
+
+    def test_setup_only_by_explicit_confirmation(self):
+        self.helper.is_file.return_value = True
+        self.available.return_value = True
+        self.check_labels("usb_missing", "input_setup")
+        with patch.object(app.messagebox, "askyesno", return_value=False) as confirm, \
+                patch.object(app.input_setup, "install") as install:
+            app.App.open_sound(self.ui)
+            confirm.assert_called_once()
+            install.assert_not_called()
+            self.ui.install_input = lambda: app.App.install_input(self.ui)
+            self.ui.output_labels = Mock()
+            self.ui.finish_setup = Mock()
+            self.ui.after = Mock()
+            confirm.return_value = True
+            app.App.open_sound(self.ui)
+            self.ui.setup_thread.join(2)
+            self.ui.usb_available = True
+            self.check_labels("usb_missing", "input_busy")
+            with patch.object(app.messagebox, "showinfo") as success:
+                app.App.finish_setup(self.ui)
+                success.assert_called_once()
+            install.assert_called_once()
+            self.assertEqual(self.ui.current, app.NONE)
+            self.open_file.assert_not_called()
+
+    def test_setup_stays_visible_until_complete(self):
+        self.ui.setup_thread = Mock()
+        self.ui.destroy = Mock()
+        self.ui.stop_usb = Mock()
+        with patch.object(app.messagebox, "showinfo") as info:
+            app.App.exit_app(self.ui)
+            info.assert_called_once()
+            self.ui.destroy.assert_not_called()
+        self.ui.setup_thread = None
+        self.ui.setup_result = "restart"
+        self.check_labels("input_restart")
+
+    def test_install_guards_usb_reselection_and_rebind(self):
+        self.ui.engine = Mock()
+        self.ui.output = Mock()
+        self.ui.output_labels = Mock()
+        self.ui.stop_usb = Mock()
+        self.ui.usb_available = True
+        self.ui.addresses = {"ethernet": ()}
+        with patch.object(app.usb_mic, "UsbMic") as helper:
+            self.ui.setup_thread = Mock()
+            app.App.connect(self.ui, "ethernet")
+            self.ui.engine.close.assert_not_called()
+            for thread, result in [(Mock(), None), (None, "restart")]:
+                self.ui.setup_thread, self.ui.setup_result = thread, result
+                self.ui.current = app.USB
+                app.App.select_device(self.ui, app.USB)
+                self.assertEqual(self.ui.current, app.NONE)
+                self.ui.output.set.assert_called_with(self.ui.t("none"))
+            helper.assert_not_called()
+
+    def test_quick_use_is_explicit(self):
+        self.ui.usb_available = True
+        self.ui.output = Mock()
+        self.ui.choose_device = Mock()
+        self.check_labels("route_usb", "input_use")
+        self.ui.choose_device.assert_not_called()
+        app.App.open_sound(self.ui)
+        self.ui.choose_device.assert_called_once_with(self.ui.t("usb"))
         self.open_file.assert_not_called()
 
     def test_usb_error_details(self):

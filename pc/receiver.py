@@ -18,6 +18,7 @@ from pathlib import Path
 
 import psutil
 import wireless
+from nearby import JOIN, Nearby, PORT as DISCOVERY_PORT
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -27,7 +28,6 @@ from audio import Controls, Filters, Playback, RATE, SILENCE
 
 PORT = 48765
 SHARE_SECONDS = 300
-DISCOVERY_PORT = 48767
 DISCOVERY_SECONDS = 90
 # WAVE_FORMAT_IEEE_FLOAT, 2 interleaved channels, 32 bits per sample.
 # WAVEFORMATEX includes cbSize. Non-PCM WAVE files include a fact chunk.
@@ -123,6 +123,9 @@ class Phone(socketserver.BaseRequestHandler):
         try:
             with app.tls.wrap_socket(self.request, server_side=True) as phone:
                 auth = read_exact(phone, 33)
+                if auth == JOIN and app.nearby:
+                    phone.sendall(app.nearby.join(phone, self.client_address[0]))
+                    return
                 if auth.startswith(b"P"):
                     phone.sendall(app.redeem(auth[1:]))
                     return
@@ -149,6 +152,8 @@ class Phone(socketserver.BaseRequestHandler):
                                 app.peer = self.client_address[0]
                             app.control_key = secrets.token_bytes(16)
                             app.discovery = None
+                            if app.nearby:
+                                app.nearby.pending = None
                         if auth[32:] == b"U":
                             wireless.receive(app, phone, filters, self.client_address[0])
                             return
@@ -285,6 +290,7 @@ class Receiver:
         self.phone = self.peer = self.download = self.local = None
         self.using_opus = False
         self.closed = False
+        self.nearby = None
         self.server = serve(PhoneServer((address, port), Phone), subnet, self)
         self.port = self.server.server_address[1]
         # With port 0, let the OS choose each listener independently. An
@@ -294,6 +300,11 @@ class Receiver:
         # separators, digits or the prefix would invalidate pairing.
         self.pair = f"AirMic2|{address}|{self.port}|{fingerprint}|{self.token}"
         self.wave_path = "/" + secrets.token_urlsafe(18) + ".wav"
+
+    def enable_nearby(self):
+        if not self.nearby and not self.closed:
+            self.nearby = Nearby(self)
+            self.nearby.start()
 
     def remote_noise(self, command, key):
         """Only the currently streaming phone gets this control key."""
@@ -311,6 +322,8 @@ class Receiver:
         with self.audio_lock:
             if self.closed or self.peer:
                 return None
+            if self.nearby:
+                self.nearby.pending = None
             invite = self.discovery = Invitation(self.pair)
         threading.Thread(target=self._announce, args=(invite,), daemon=True).start()
         return invite
@@ -437,6 +450,8 @@ class Receiver:
             self.discovery = None
             phone = self.phone
             self.clear_outputs()
+        if self.nearby:
+            self.nearby.close()
         if phone:
             try:
                 phone.shutdown(socket.SHUT_RDWR)

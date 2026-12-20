@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import threading
 import time
 from tkinter import filedialog, messagebox
 
@@ -12,6 +13,7 @@ import qrcode
 from PIL import Image
 
 import deep_filter
+import input_setup
 import theme
 import usb_mic
 from audio import outputs, cable, device_snapshot, preferred_output
@@ -19,7 +21,7 @@ from echo import DEFAULT, Echo
 from i18n import Labels, preference, save_preference
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.2 · Experimental"
+VERSION = "Studio 0.3 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -52,7 +54,7 @@ def qr(text):
 
 
 class App(ui.CTk):
-    def __init__(self, use_usb=False):
+    def __init__(self, use_usb=False, nearby=True, low_latency=False):
         super().__init__()
         self.title(f"AirMic {VERSION}")
         self.t = Labels(preference())
@@ -63,6 +65,11 @@ class App(ui.CTk):
         self.iconbitmap(str(HOME / "AirMic.ico"))
         self.addresses = networks()
         self.engine = None
+        self.allow_nearby = nearby
+        self.low_latency = low_latency
+        self.request = self.approval = None
+        self.setup_thread = None
+        self.setup_result = None
         self.usb = None
         self.usb_state = None
         self.usb_available = usb_mic.available()
@@ -161,12 +168,13 @@ class App(ui.CTk):
         self.words.append((view, key, size, bold))
         return view
 
-    def button(self, parent, key, x, y, width, command, primary=False):
+    def button(self, parent, key, x, y, width, command, primary=False, *, transient=False):
         view = ui.CTkButton(parent, text="", command=command, width=width, height=36, corner_radius=9,
                             text_color=theme.ON_ACCENT if primary else theme.TEXT, fg_color=theme.ACCENT if primary else theme.FIELD,
                             hover_color=theme.ACCENT_HOVER if primary else theme.HOVER)
         view.place(x=x, y=y)
-        self.words.append((view, key, 13, True))
+        if not transient:
+            self.words.append((view, key, 13, True))
         return view
 
     def change_language(self, entry):
@@ -217,7 +225,7 @@ class App(ui.CTk):
 
     def output_names(self):
         names = [self.output_name(n) for n in self.devices]
-        if self.usb_available or self.current == USB:
+        if self.current == USB or (self.usb_available and not self.setup_thread and self.setup_result != "restart"):
             names.insert(1, self.t("usb"))
         return names
 
@@ -227,7 +235,12 @@ class App(ui.CTk):
         self.tips.configure(text=t("install_help" if self.sharing else "pair_help"))
         self.share.configure(text=t("back" if self.sharing else "get"))
         self.hint.configure(state="disabled" if self.sharing else "normal")
-        if self.invite:
+        if self.request:
+            self.pair_title.configure(text=t("pair_request"))
+            self.tips.configure(text=t("pair_compare"))
+            for button, key in [(self.allow, "pair_allow"), (self.decline, "pair_decline")]:
+                button.configure(text=t(key), font=(t.font, 13, "bold"))
+        elif self.invite:
             self.pair_title.configure(text=t("find_pc"))
             self.tips.configure(text=t("find_help"))
         elif not self.sharing:
@@ -243,11 +256,67 @@ class App(ui.CTk):
             self.refresh()
             self.after(2000, self.watch_devices)
 
+    def input_action(self):
+        if self.setup_thread:
+            return "input_busy"
+        if self.setup_result == "restart":
+            return "sound"
+        if self.current == NONE and self.usb_available:
+            return "input_use"
+        if (self.current == NONE or self.usb_state == "missing") and not self.usb_available:
+            if usb_mic.HELPER.is_file() and input_setup.available():
+                return "input_setup"
+        return "sound"
+
     def open_sound(self):
+        action = self.input_action()
+        if action == "input_busy":
+            return
+        if action == "input_use":
+            self.output.set(self.t("usb"))
+            self.choose_device(self.t("usb"))
+            return
+        if action == "input_setup":
+            if messagebox.askyesno("AirMic Studio", self.t("input_confirm"), default=messagebox.NO):
+                if self.current == USB:
+                    # --usb-mic may have selected an unavailable route. Clear
+                    # it before any driver files appear, even during Refresh.
+                    self.select_device(NONE)
+                    self.output.set(self.t("none"))
+                self.network.configure(state="disabled")
+                self.setup_result = None
+                self.setup_thread = threading.Thread(target=self.install_input, daemon=False)
+                self.setup_thread.start()
+                self.output_labels()
+                self.after(250, self.finish_setup)
+            return
         if self.usb and self.usb.state == "failed" and self.usb.error:
             messagebox.showwarning("AirMic", self.t("usb_failed") + "\n\n" + self.usb.error)
         else:
             os.startfile("ms-settings:sound")
+
+    def install_input(self):
+        # The vendor wizard can wait for UAC and user input. Keep all Tk
+        # operations on the main thread while it runs.
+        try:
+            input_setup.install()
+            self.setup_result = "restart"
+        except input_setup.Cancelled:
+            self.setup_result = "cancel"
+        except Exception:
+            self.setup_result = "failed"
+
+    def finish_setup(self):
+        if self.setup_thread.is_alive():
+            self.after(250, self.finish_setup)
+            return
+        self.setup_thread = None
+        self.network.configure(state="normal")
+        self.output_labels()
+        if self.setup_result == "restart":
+            messagebox.showinfo("AirMic Studio", self.t("input_restart"))
+        elif self.setup_result != "cancel":
+            messagebox.showwarning("AirMic Studio", self.t("input_failed"))
 
     def refresh_networks(self):
         # Tethering often appears after Studio starts. Refresh choices without
@@ -305,7 +374,7 @@ class App(ui.CTk):
         self.select_device(name)
 
     def connect(self, name):
-        if name not in self.addresses:
+        if self.setup_thread or name not in self.addresses:
             return
         muted = bool(self.engine and self.engine.controls.muted)
         if self.engine:
@@ -319,6 +388,8 @@ class App(ui.CTk):
             messagebox.showerror("AirMic", f"{self.t('listen_failed')}\n\n{exc}")
             self.exit_app()
             return
+        if self.allow_nearby:
+            self.engine.enable_nearby()
         self.change_backend(self.denoiser)
         for key in self.switches:
             self.toggle_filter(key)
@@ -416,7 +487,46 @@ class App(ui.CTk):
         if self.echo_status.cget("text") != status:
             self.echo_status.configure(text=status, text_color=color)
 
+    def show_request(self, request):
+        if self.approval:
+            self.approval.destroy()
+            self.approval = None
+        self.request = request
+        if request:
+            # Keep each button bound to this exact TLS request. A delayed
+            # event must never approve a different phone or a new PC session.
+            nearby = self.engine.nearby
+            panel = self.approval = ui.CTkFrame(self.left, width=306, height=246,
+                                                fg_color=theme.PANEL, corner_radius=0)
+            panel.place(x=18, y=115)
+            ui.CTkLabel(panel, text=nearby.tag, font=("Consolas", 24, "bold"),
+                        text_color=theme.TEXT).place(relx=.5, y=27, anchor="center")
+            ui.CTkLabel(panel, text=request.code, font=("Consolas", 44, "bold"),
+                        text_color=theme.ACCENT).place(relx=.5, y=82, anchor="center")
+            self.timer = ui.CTkLabel(panel, text="", font=("Consolas", 16),
+                                     text_color=theme.SUBTLE)
+            self.timer.place(relx=.5, y=136, anchor="center")
+            self.decline = self.button(panel, "", 5, 182, 140, lambda: nearby.decide(request, False),
+                                       transient=True)
+            self.allow = self.button(panel, "", 161, 182, 140, lambda: nearby.decide(request, True),
+                                     primary=True, transient=True)
+            self.allow.configure(state="disabled")
+        self.pair_labels()
+
+    def refresh_request(self, now):
+        near = self.engine.nearby
+        request = near.pending if near and not self.invite and not self.sharing else None
+        if request is not self.request:
+            self.show_request(request)
+        if request:
+            secs = max(0, math.ceil(request.deadline - now))
+            self.timer.configure(text=f"{request.source}   ·   0:{secs:02}")
+            if request.checked and secs and self.allow.cget("state") != "normal":
+                self.allow.configure(state="normal")
+
     def show_pair(self):
+        if self.request:
+            self.show_request(None)
         self.sharing = False
         self.invite = None
         self.engine.cancel_discovery()
@@ -479,6 +589,9 @@ class App(ui.CTk):
         self.usb_state = None
 
     def select_device(self, name):
+        if name == USB and (self.setup_thread or self.setup_result == "restart"):
+            name = NONE
+            self.output.set(self.t("none"))
         if not self.engine:
             self.current = name
             self.output_labels()
@@ -491,7 +604,7 @@ class App(ui.CTk):
                 # Only a deliberate selection, Refresh or --usb-mic starts a
                 # helper. Never redirect a failed microphone to the speakers.
                 self.stop_usb()
-                self.usb = usb_mic.UsbMic(self.engine)
+                self.usb = usb_mic.UsbMic(self.engine, low_latency=self.low_latency)
         except Exception as exc:
             self.stop_usb()
             messagebox.showerror(self.t("playback_failed"), str(exc))
@@ -504,16 +617,25 @@ class App(ui.CTk):
 
     def output_labels(self):
         name = self.current
+        if self.setup_thread and name == NONE:
+            self.sound.configure(text=self.t("input_busy"))
+            self.explain.configure(text=self.t("usb_missing"))
+            return
+        if self.setup_result == "restart" and name in (NONE, USB):
+            self.usb_state = self.usb.state if self.usb else None
+            self.sound.configure(text=self.t("sound"))
+            self.explain.configure(text=self.t("input_restart"))
+            return
         if name == USB:
             self.usb_state = self.usb.state if self.usb else "starting"
             diagnostics = self.usb_state == "failed" and self.usb.error
-            self.sound.configure(text=self.t("usb_details" if diagnostics else "sound"))
+            self.sound.configure(text=self.t("usb_details" if diagnostics else self.input_action()))
             key = "usb_" + self.usb_state
             if self.usb_state == "missing" and not usb_mic.HELPER.is_file():
                 key = "route_stream"
             self.explain.configure(text=self.t(key))
             return
-        self.sound.configure(text=self.t("sound"))
+        self.sound.configure(text=self.t(self.input_action()))
         if name == NONE:
             # Only suggest USB on builds that actually include the helper.
             if self.usb_available:
@@ -557,6 +679,7 @@ class App(ui.CTk):
             self.format_label.configure(text=encoding)
         self.update_echo()
         now = time.monotonic()
+        self.refresh_request(now)
         if self.invite:
             if self.invite is not e.discovery or not self.invite.active():
                 self.show_pair()
@@ -596,6 +719,9 @@ class App(ui.CTk):
         self.after(65, self.refresh)
 
     def exit_app(self):
+        if self.setup_thread:
+            messagebox.showinfo("AirMic Studio", self.t("input_busy"))
+            return
         self.stop_usb()
         if self.engine:
             self.stop_echo()
@@ -605,7 +731,8 @@ class App(ui.CTk):
 
 if __name__ == "__main__":
     # A renamed executable must not attach an endpoint automatically.
-    app = App(use_usb="--usb-mic" in sys.argv[1:])
+    app = App(use_usb="--usb-mic" in sys.argv[1:], nearby="--no-nearby" not in sys.argv[1:],
+              low_latency="--low-latency" in sys.argv[1:])
     try:
         app.mainloop()
     finally:

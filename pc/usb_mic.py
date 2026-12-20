@@ -31,10 +31,13 @@ def ready_port(hello):
     return None
 
 
-def _spawn():
+def _spawn(low_latency):
     # Use the packaged absolute path and the current user's token. Never run
     # a shell, ask for elevation, or search PATH for the helper.
-    return subprocess.Popen([str(HELPER)], bufsize=0, stdin=subprocess.PIPE,
+    args = [str(HELPER)]
+    if low_latency:
+        args.append("--low-latency")
+    return subprocess.Popen(args, bufsize=0, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -44,8 +47,9 @@ class UsbMic:
     # before the next helper attaches. Only worker threads take this lock.
     _device = threading.Lock()
 
-    def __init__(self, receiver):
+    def __init__(self, receiver, low_latency=False):
         self.receiver = receiver
+        self.low_latency = low_latency
         self.state = "missing"
         self.error = ""
         self._stop = threading.Event()
@@ -166,7 +170,7 @@ class UsbMic:
             with self._device:
                 if self._stop.is_set():
                     return
-                with _spawn() as child:
+                with _spawn(self.low_latency) as child:
                     done = threading.Event()
                     errors = threading.Thread(target=self._read_error, args=(child.stderr,), daemon=True)
                     pump = threading.Thread(target=self._pump, args=(child, done), daemon=True)

@@ -154,6 +154,57 @@ final class Pairing {
         return digits.toString();
     }
 
+    // Discovery supplies a public certificate pin. The user must verify its
+    // suffix AND this request's code on both screens before accepting.
+    static Pairing join(String endpoint, Socket outer, java.util.function.Consumer<String> display,
+                        java.util.function.BooleanSupplier confirmed)
+            throws IOException, GeneralSecurityException {
+        try (Socket socket = outer) {
+            if (socket.isClosed()) throw new SocketException("Pairing cancelled");
+            Pairing offer = new Pairing(endpoint + "|00000000000000000000000000000000");
+            try (SSLSocket tls = offer.secure(socket)) {
+                byte[] request = new byte[33];
+                java.util.Arrays.fill(request, (byte)' ');
+                request[0] = 'J';
+                tls.getOutputStream().write(request);
+                DataInputStream response = new DataInputStream(tls.getInputStream());
+                if (response.read() != 'V') throw new IOException("Pairing unavailable");
+                byte[] digits = new byte[6];
+                response.readFully(digits);
+                String code = new String(digits, StandardCharsets.US_ASCII);
+                if (!code.matches("[0-9]{6}")) throw new IOException("Invalid pairing response");
+                long end = System.nanoTime() + 30_000_000_000L;
+                display.accept(code);
+                tls.setSoTimeout(200);
+                // Remain responsive to a PC decline or network change while
+                // the phone is still showing its comparison prompt.
+                while (!confirmed.getAsBoolean()) {
+                    if (socket.isClosed() || System.nanoTime() >= end)
+                        throw new IOException("Pairing expired");
+                    try {
+                        response.read();
+                        throw new IOException("Pairing ended");
+                    } catch (SocketTimeoutException waiting) { /* Check the dialog again. */ }
+                }
+                int remaining = (int)((end - System.nanoTime()) / 1_000_000L);
+                if (remaining <= 0 || socket.isClosed()) throw new IOException("Pairing expired");
+                tls.setSoTimeout(remaining);
+                tls.getOutputStream().write('Y');
+                if (response.read() != 'P') throw new IOException("Pairing declined");
+                byte[] token = new byte[32];
+                for (int offset = 0; offset < token.length;) {
+                    remaining = (int)((end - System.nanoTime()) / 1_000_000L);
+                    if (remaining <= 0) throw new IOException("Pairing expired");
+                    tls.setSoTimeout(remaining);
+                    int n = response.read(token, offset, token.length - offset);
+                    if (n < 0) throw new EOFException();
+                    offset += n;
+                }
+                return new Pairing(endpoint + "|" + new String(token, StandardCharsets.US_ASCII));
+            }
+        }
+    }
+
     static Pairing redeem(String endpoint, String pin, Socket outer)
             throws IOException, GeneralSecurityException {
         try (Socket socket = outer) {

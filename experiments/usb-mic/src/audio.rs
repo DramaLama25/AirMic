@@ -20,6 +20,8 @@ struct Buffer {
     samples: VecDeque<f32>,
     updated: Option<Instant>,
     playing: bool,
+    low_latency: bool,
+    extra_blocks: usize,
     blocks: u64,
     samples_requested: u64,
     samples_supplied: u64,
@@ -28,17 +30,36 @@ struct Buffer {
 }
 
 impl Buffer {
+    // A stable wired link can start on the first 10 ms block. Each
+    // underrun buys another block of jitter protection up to the normal
+    // reserve. A new session or an explicit mute restores the fast start.
+    fn reserve(&self) -> usize {
+        if self.low_latency {
+            (1 + self.extra_blocks) * SAMPLES
+        } else {
+            RESERVE
+        }
+    }
+
     fn clear_stale(&mut self, now: Instant) {
         if self.updated.is_some_and(|t| now.duration_since(t) > STALE) {
             self.samples.clear();
             self.playing = false;
+            self.extra_blocks = 0;
             self.updated = None;
         }
     }
 
     fn flush(&mut self, now: Instant) {
         self.samples.clear();
-        self.samples.resize(RESERVE, 0.0);
+        self.extra_blocks = 0;
+        // Polls between reset and the first speech block are intentional
+        // silence, so they must not inflate the adaptive reserve.
+        if self.low_latency {
+            self.playing = false;
+        } else {
+            self.samples.resize(RESERVE, 0.0);
+        }
         self.updated = Some(now);
     }
 
@@ -56,8 +77,9 @@ impl Buffer {
         if samples.clone().any(|v| !v.is_finite() || v.abs() > 1.0) {
             self.flush(now);
         } else {
-            if self.samples.len() + SAMPLES > LIMIT {
-                self.samples.drain(..self.samples.len() - RESERVE);
+            let limit = if self.low_latency { 4 * SAMPLES } else { LIMIT };
+            if self.samples.len() + SAMPLES > limit {
+                self.samples.drain(..self.samples.len() - self.reserve());
             }
             self.samples.extend(samples);
         }
@@ -68,7 +90,7 @@ impl Buffer {
         self.samples_requested += out.len() as u64;
         self.clear_stale(now);
         if !self.playing {
-            self.playing = self.samples.len() >= RESERVE;
+            self.playing = self.samples.len() >= self.reserve();
         }
         out.fill(0);
         if self.playing {
@@ -82,11 +104,21 @@ impl Buffer {
                 *dst = (sample * 2_147_483_648.0).round() as i32;
             }
             self.playing = count == out.len();
+            if !self.playing && self.reserve() < RESERVE {
+                self.extra_blocks += 1;
+            }
         }
     }
 }
 
 impl Audio {
+    pub fn new(low_latency: bool) -> Self {
+        Self(Mutex::new(Buffer {
+            low_latency,
+            ..Buffer::default()
+        }))
+    }
+
     pub fn report(&self) {
         let mut b = self.0.lock().unwrap();
         eprintln!(
@@ -160,6 +192,49 @@ mod tests {
             (out[0], out[SAMPLES], out[2 * SAMPLES]),
             (1 << 30, 1 << 30, 0)
         );
+    }
+
+    #[test]
+    fn fast_start_recovers_after_jitter_and_resets_on_mute() {
+        let t = Instant::now();
+        let mut b = Buffer {
+            low_latency: true,
+            ..Buffer::default()
+        };
+        let mut block = [0; BYTES];
+        block[..4].copy_from_slice(&0.5f32.to_le_bytes());
+        let mut out = [0; SAMPLES];
+        for depth in 1..=3 {
+            assert_eq!(b.reserve(), depth * SAMPLES);
+            for _ in 1..depth {
+                b.push(&block, t);
+                b.fill(&mut out, t);
+                assert_eq!(out, [0; SAMPLES]);
+            }
+            b.push(&block, t);
+            for _ in 0..depth {
+                b.fill(&mut out, t);
+                assert_eq!(out[0], 1 << 30);
+            }
+            b.fill(&mut out, t);
+            assert_eq!(out, [0; SAMPLES]);
+        }
+        assert_eq!(b.reserve(), RESERVE);
+        for _ in 0..100 {
+            b.push(&block, t);
+            assert!(b.samples.len() <= 4 * SAMPLES);
+        }
+        b.flush(t);
+        assert_eq!(b.reserve(), SAMPLES);
+        for ms in [0, 11] {
+            b.fill(&mut out, t + Duration::from_millis(ms));
+            assert_eq!(out, [0; SAMPLES]);
+        }
+        let resume = t + Duration::from_millis(20);
+        b.push(&block, resume);
+        b.fill(&mut out, resume);
+        assert_eq!(out[0], 1 << 30);
+        assert_eq!(b.reserve(), SAMPLES);
     }
 
     #[test]

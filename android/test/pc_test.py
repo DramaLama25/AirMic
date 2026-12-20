@@ -8,6 +8,8 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 import qrcode
 
@@ -15,6 +17,7 @@ root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "pc"))
 sys.dont_write_bytecode = True
 from receiver import Invitation, Receiver
+from nearby import Nearby
 
 jdk = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "jdk" / "jdk-17.0.21.1+2"
 src = root / "android"
@@ -33,6 +36,20 @@ with tempfile.TemporaryDirectory() as classes:
         pc.listeners.add(received)
         # Test PIN redemption over real TLS without sending UDP on the LAN.
         pc.discovery = invite = Invitation(pc.pair)
+        # Exercise the actual Android companion exchange on loopback.
+        # Only the test fixture simulates an operator comparing both displays.
+        pc.nearby = Nearby(pc)
+
+        def confirm():
+            end = time.monotonic() + 16
+            while not pc.closed and time.monotonic() < end:
+                request = pc.nearby.pending
+                if request and request.checked:
+                    pc.nearby.decide(request, True)
+                    return
+                time.sleep(.01)
+
+        threading.Thread(target=confirm, daemon=True).start()
         subprocess.run([jdk / "bin/java.exe", "-cp", f"{classes};{jar}", "local.airmic.phone.PcClient"],
                        check=True, input=struct.pack(">I", qr.width) + qr.tobytes() + invite.pin.encode(),
                        timeout=18)
@@ -41,6 +58,6 @@ with tempfile.TemporaryDirectory() as classes:
                                             -((i+f) % 31 + 1) * 2**-25) for f in range(480))
             if received.get(timeout=2) != expected:
                 raise AssertionError(f"Float32 stereo mismatch in block {i}")
-        print("PASS: QR, PIN, remote noise control, stale session rejection and 4,800 bit-exact stereo frames.")
+        print("PASS: QR, PIN, nearby approval, remote noise control, stale session rejection and 4,800 bit-exact stereo frames.")
     finally:
         pc.close()

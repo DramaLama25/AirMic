@@ -44,6 +44,10 @@ public class PcClient {
         } catch (IOException expected) {}
         String pin = new String(input.readNBytes(8), java.nio.charset.StandardCharsets.US_ASCII);
         Pairing found = Pairing.redeem(endpoint, pin, loopback(pairing.port));
+        Pairing nearby = Pairing.join(endpoint, loopback(pairing.port), digits -> {
+            if (!digits.matches("[0-9]{6}")) throw new AssertionError("Confirmation code");
+        }, () -> true);
+        pairing = nearby.newSession();
         try (Socket outer = loopback(pairing.port); SSLSocket tls = pairing.connect(outer)) {
             if (pairing.noise(null, loopback(pairing.port))
                     || !pairing.noise(true, loopback(pairing.port))

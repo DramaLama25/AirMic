@@ -34,6 +34,9 @@ public final class MainActivity extends Activity {
     private AlertDialog settingsDialog, inputDialog, helpDialog, noticesDialog, usbDialog, setupDialog;
     private boolean cameraWasOpen;
     private PcFinder finder;
+    private NearbyPc nearby;
+    private LinearLayout nearbyRows;
+    private boolean comparingPc;
     private enum Screen { SETTINGS, INPUT, HELP, NOTICES, SCANNER, USB, SETUP }
     private Screen restore;
 
@@ -106,6 +109,8 @@ public final class MainActivity extends Activity {
         return control;
     }
     private void header() {
+        closeNearby();
+        nearbyRows = null;
         page.removeAllViews();
         ((ScrollView)page.getParent()).scrollTo(0, 0);
         ImageView mark = new ImageView(this);
@@ -163,11 +168,13 @@ public final class MainActivity extends Activity {
         if (restore == Screen.USB) showUsbSetup();
         if (restore == Screen.SETUP) showSetupHelp();
         restore = null;
+        searchNearby();
     }
     @Override public void onPause() {
+        resumed = false;
+        closeNearby();
         if (pcNoise != null) pcNoise.bind(null);
         closeFinder();
-        resumed = false;
         page.setKeepScreenOn(false);
         ui.removeCallbacks(refresh);
         cameraWasOpen = scanner != null;
@@ -189,6 +196,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        closeNearby();
         // A dialog belongs to this activity's window. Recreate it in the new
         // theme instead of retaining a reference to the previous context.
         if (usbDialog != null) usbDialog.dismiss();
@@ -267,6 +275,14 @@ public final class MainActivity extends Activity {
             Button scan = camera ? button(getString(pair == null ? R.string.scan : R.string.rescan),
                     pair == null, v -> askCamera()) : null;
             actionRow(scan, button(getString(R.string.find_pc), !camera && pair == null, v -> findPc()));
+            if (pair == null) {
+                // Keep the manual actions in place as replies arrive.
+                nearbyRows = new LinearLayout(this);
+                nearbyRows.setOrientation(LinearLayout.VERTICAL);
+                nearbyRows.setVisibility(View.GONE);
+                add(page, nearbyRows, -1, -2, 0);
+                searchNearby();
+            }
             action(getString(R.string.mic_settings), false, v -> showSettings());
             actionRow(button(getString(R.string.setup_help), false, v -> showSetupHelp()),
                     button(getString(R.string.usb_setup), false, v -> showUsbSetup()));
@@ -290,6 +306,73 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) {
+            comparingPc = false;
+            searchNearby();
+        } else if (!comparingPc) {
+            // A system panel or another dialog can cover a resumed activity.
+            closeNearby();
+        }
+    }
+
+    private static boolean showing(Dialog dialog) {
+        return dialog != null && dialog.isShowing();
+    }
+
+    private boolean canSearchNearby() {
+        return resumed && hasWindowFocus() && !isFinishing() && !isDestroyed() && restore == null
+                && nearbyRows != null && scanner == null && !pendingScan && !pendingStart
+                && !showing(settingsDialog) && !showing(noticesDialog) && !showing(usbDialog) && !showing(setupDialog)
+                && StreamService.current == null && StreamService.pairing == null;
+    }
+
+    private void searchNearby() {
+        if (nearby != null || !canSearchNearby()) return;
+        // One bounded search per visit. Never restart it on the meter refresh.
+        NearbyPc search = new NearbyPc(this);
+        nearby = search;
+        search.start((endpoint, label) -> {
+            if (nearby != search || !canSearchNearby()) return;
+            if (nearbyRows.getChildCount() == 0) {
+                TextView title = text(nearbyRows, getString(R.string.nearby_pcs), 15, accent, 16, true);
+                if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+                nearbyRows.setVisibility(View.VISIBLE);
+            }
+            Button row = button(label, false, v -> {
+                if (nearby != search || !canSearchNearby() || comparingPc) return;
+                comparingPc = true; // Keep this search alive while its dialog owns focus.
+                search.choose(endpoint);
+            });
+            row.setSingleLine(false);
+            row.setTextDirection(View.TEXT_DIRECTION_LTR);
+            row.setTextSize(14);
+            row.setMinHeight(dp(48));
+            row.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            add(nearbyRows, row, -1, -2, 8);
+        });
+    }
+
+    void retryNearby(NearbyPc previousSearch) {
+        if (nearby != previousSearch) return;
+        closeNearby();
+        // Dismissing a dialog can restore window focus before or after this call.
+        searchNearby();
+    }
+
+    private void closeNearby() {
+        comparingPc = false;
+        if (nearby == null) return;
+        NearbyPc old = nearby;
+        nearby = null;
+        old.close();
+        if (nearbyRows != null) {
+            nearbyRows.removeAllViews();
+            nearbyRows.setVisibility(View.GONE);
+        }
+    }
+
     private void closeFinder() {
         if (finder != null) {
             finder.close();
@@ -299,18 +382,21 @@ public final class MainActivity extends Activity {
 
     private void findPc() {
         if (!resumed || pendingStart || scanner != null || StreamService.current != null) return;
+        closeNearby();
         closeFinder();
         finder = new PcFinder(this);
         finder.start();
     }
 
     private void showUsbSetup() {
+        closeNearby();
         usbDialog = new AlertDialog.Builder(this).setTitle(R.string.usb_setup).setMessage(R.string.usb_help)
                 .setPositiveButton(R.string.open_settings, (dialog, which) -> openNetworkSettings())
                 .setNegativeButton(R.string.close, null).show();
     }
 
     private void showSetupHelp() {
+        closeNearby();
         String steps = getString(R.string.setup_steps, getString(R.string.find_pc), getString(R.string.start_mic));
         setupDialog = new AlertDialog.Builder(this).setTitle(R.string.setup_help)
                 .setMessage(steps + "\n\n" + getString(R.string.discovery_help))
@@ -374,6 +460,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showSettings() {
+        closeNearby();
         ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setPadding(dp(20), dp(18), dp(20), dp(16));
@@ -535,6 +622,7 @@ public final class MainActivity extends Activity {
     }
 
     private void showNotices() {
+        closeNearby();
         StringBuilder all = new StringBuilder();
         for (String file : new String[]{"NOTICES.txt", "ZXING-LICENSE.txt"}) {
             try (java.io.BufferedReader reader = new java.io.BufferedReader(
@@ -578,6 +666,7 @@ public final class MainActivity extends Activity {
         }
     }
     private void askCamera() {
+        closeNearby();
         if (allowed(Manifest.permission.CAMERA)) beginScan();
         else requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA);
     }

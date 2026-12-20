@@ -44,7 +44,7 @@ If you have no `py` launcher, substitute the full path of a Python 3.12 x64 exec
 
 ## 2. Build the native audio codecs and Android APK
 
-Studio 0.2 uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
+Studio 0.3 uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
 
 ~~~powershell
 $ndk = Join-Path $sdk 'ndk\30.0.16248370'
@@ -90,6 +90,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Desktop language tests failed' }
 & $python .\pc\test_theme.py
 if ($LASTEXITCODE -ne 0) { throw 'Desktop contrast tests failed' }
 & $python .\pc\test_routes.py
+& $python .\pc\test_nearby.py
+& $python .\pc\test_input_setup.py
 if ($LASTEXITCODE -ne 0) { throw 'Output routing tests failed' }
 & $python .\pc\test_airmic.py
 if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed' }
@@ -110,7 +112,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Phone and receiver integration test failed' }
 - Android host tests exercise QR rotation, address checks, TLS certificate pinning, authentication, gain, limiting, sample conversion, duplicate or delayed notification commands and the choice between identically named microphones. They use the downloaded ZXing JAR and generate a disposable test certificate under `airmic-private\test-*` in the checkout. Exclude this directory from releases.
 - Desktop language tests check all 11 menu entries, Windows locale matching, message placeholders and saved preferences. They use a temporary settings folder.
 - Receiver tests cover filters, virtual cable selection, buffering, mute, authentication, reconnects and local WAV and APK delivery. Regression checks simulate split audio blocks during mute, incomplete buffers across reconnects, similar speaker names, delayed APK timers and USB helper failures. The USB worker tests use a fake helper and leave Windows devices alone. Expect `OK` from the Python test runner.
-- The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and 4,800 matching stereo Float32 frames. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765, optional APK transfer on TCP 48766 and opt-in Find PC broadcasts to UDP 48767.
+- The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and 4,800 matching stereo Float32 frames. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765, optional APK transfer on TCP 48766 and UDP 48767 for nearby discovery and manual Find PC. Use `--no-nearby` to disable automatic replies. The setup tests mock downloads and installer execution. The nearby tests use loopback peers.
 
 For a manual check, run `& $exe`, install the matching APK and follow the [connection steps](android/README.md). Check the phone and PC meters, mute, screen lock and reconnect. Verify a recording in the target application separately. Automated tests cannot confirm the acoustics, headset routing or Windows driver behavior on a particular device.
 
@@ -123,7 +125,7 @@ Use a running, disposable x86_64 Android emulator (tested on Android 15). The te
 if ($LASTEXITCODE) { throw 'Android Opus test failed' }
 ~~~
 
-The test loads the signed APK classes and the packaged JNI library in the emulator. It pushes only a temporary harness, the APK and its x86_64 library, then removes the three files. The probe sends synthetic tones to a loopback receiver through the emulator’s host alias. Verify channel order, mute, resume and silence. Test the UI separately by pairing with an isolated receiver, adding the widget and tile, starting, muting, stopping and reconnecting. Confirm closing the shortcut leaves capture active, and dismissing the main task stops it.
+The test loads the signed APK classes and the packaged JNI library in the emulator. It pushes only a temporary harness, the APK and its x86_64 library, then removes the three files. The probe sends synthetic tones to a loopback receiver through the emulator’s host alias. Verify channel order, mute, resume and silence. Test nearby confirmation, early decline, retry and manual pairing on an isolated receiver. Test the UI separately by adding the widget and tile, starting, muting, stopping and reconnecting. Confirm closing the shortcut leaves capture active, and dismissing the main task stops it.
 
 ## Checking desktop translations
 

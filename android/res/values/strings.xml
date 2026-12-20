@@ -100,4 +100,7 @@
     <string name="setup_help">Setup help</string>
     <string name="setup_steps">In AirMic Studio on Windows, choose the network your phone uses.\n\nSelect “%1$s” on the PC, then on your phone. Check that the IDs match before entering the 8-digit PIN. You can also scan the QR code.\n\nTap “%2$s”. In your calling app, select the microphone shown in AirMic Studio on the PC.</string>
     <string name="discovery_help">Can’t find your PC? Guest Wi-Fi and some VPNs block discovery. Check that Windows Firewall allows AirMic Studio on your private network. Try the QR code or USB tethering.</string>
+    <string name="nearby_pcs">Nearby PCs · Tap to pair</string>
+    <string name="pair_compare">Check that both the PC ID and the code match. Tap OK here, then approve on your PC.</string>
+    <string name="pair_failed">Pairing failed or expired. Try again or scan the QR code.</string>
 </resources>

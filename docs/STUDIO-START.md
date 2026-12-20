@@ -1,0 +1,146 @@
+# AirMic Studio 0.3
+
+[English](#en) · [简体中文](#zh) · [हिन्दी](#hi) · [Español](#es) · [العربية](#ar) · [Français](#fr) · [বাংলা](#bn) · [Português do Brasil](#pt) · [Русский](#ru) · [اردو](#ur) · [Bahasa Indonesia](#id)
+
+<a id="en"></a>
+
+## English
+
+**Private test only.** Do not redistribute this build. Its virtual microphone uses the shared [USB test VID/PID 1209:0002](https://pid.codes/1209/0002/), which is reserved for internal testing.
+
+1. Open `AirMic-Studio.exe` on Windows and install `AirMic-Studio.apk` on Android. Use Studio 0.3 on both devices and connect them to the same trusted network. The PC starts with playback off.
+2. **Optional Windows microphone.** If USBip is missing on Windows x64, stop file transfers first. USB devices, including external drives, may reconnect. Click **Set up USB mic** and confirm the download of USBip 0.9.8.1. Approve the installer as administrator, then restart Windows manually and reopen Studio. Skip this step for WAV.
+3. **Pair.** Keep the unpaired phone app in the foreground. It searches for 20 seconds. Tap your PC and compare **both the PC ID and the six-digit code** on both screens. Only if both match, tap **OK** on the phone and click **Allow** on Windows. Otherwise click **Decline**. Alternatively, scan the pairing QR code on the PC.
+4. Tap **Start microphone** on the phone and allow microphone access. For calls, click **Use as USB mic** on Windows and select **Line (AirMic Studio)** as the input in your calling app. Keep your usual speakers. Tap **Stop** on the phone to release the microphone.
+
+For local WAV audio without a driver, click **Copy local stream URL** and open the link in OBS or VLC on the same PC. With Opus off, Studio uses 48 kHz stereo Float32 when supported. A mono source sends the same audio to both channels.
+
+<a id="zh"></a>
+
+## 简体中文
+
+**仅限内部测试，请勿分发此版本。** 虚拟麦克风使用的 [USB 标识 1209:0002](https://pid.codes/1209/0002/) 是共用的测试标识。
+
+1. 在 Windows 上运行 `AirMic-Studio.exe`，在安卓手机上安装 `AirMic-Studio.apk`。两端都使用 Studio 0.3，并连接到同一个可信网络。电脑默认不播放麦克风的声音。
+2. **可选，设置 Windows 麦克风。** 如果 Windows x64 上还没有 USBip，请先停止文件传输。外接硬盘等 USB 设备可能会断开后重新连接。点击 **设置 USB 麦克风**，确认下载 USBip 0.9.8.1，授权安装程序以管理员身份运行。安装完成后，手动重启 Windows，再打开 Studio。只用 WAV 音频流可跳过此步。
+3. **配对。** 未配对时，让手机上的 Studio 保持在前台，它会搜索 20 秒。点选这台电脑，核对两个屏幕上的 **电脑 ID 和六位验证码**。两项都一致时，先在手机上点 **确定**，再在 Windows 上点 **允许**。如有不符，请点 **拒绝**。也可以直接用手机扫描电脑上的配对二维码。
+4. 在手机上点 **开启麦克风**，允许访问麦克风。通话时，在 Windows 上点 **用作 USB 麦克风**，然后在通话应用里将输入设备设为 **Line (AirMic Studio)**。扬声器保持原样。用完后，在手机上点 **停止** 即可释放麦克风。
+
+如需免驱动的本地 WAV 音频流，点 **复制本地流地址**，在同一台电脑上的 OBS 或 VLC 中打开。关闭 Opus 后，支持的设备可使用 48 kHz 立体声 Float32。单声道输入会在左右声道播放相同的声音。
+
+<a id="hi"></a>
+
+## हिन्दी
+
+**सिर्फ़ निजी परीक्षण के लिए। इस बिल्ड को किसी और को न दें।** इसके वर्चुअल माइक की [USB आईडी 1209:0002](https://pid.codes/1209/0002/) कई प्रोजेक्ट इस्तेमाल करते हैं। यह सिर्फ़ आंतरिक परीक्षण के लिए है।
+
+1. Windows पर `AirMic-Studio.exe` खोलें और Android पर `AirMic-Studio.apk` इंस्टॉल करें। दोनों पर Studio 0.3 इस्तेमाल करें और उन्हें एक ही भरोसेमंद नेटवर्क से जोड़ें। शुरुआत में कंप्यूटर के स्पीकर पर माइक की आवाज़ नहीं आती।
+2. **Windows में माइक सेट अप करना वैकल्पिक है।** अगर Windows x64 पर USBip नहीं है, तो पहले फ़ाइल ट्रांसफ़र रोक दें। बाहरी ड्राइव समेत USB डिवाइस का कनेक्शन टूटकर फिर जुड़ सकता है। **USB माइक सेट अप करें** पर क्लिक करें और USBip 0.9.8.1 डाउनलोड करने की अनुमति दें। इंस्टॉलर को एडमिन की अनुमति दें। इंस्टॉलेशन के बाद खुद Windows रीस्टार्ट करें और Studio दोबारा खोलें। सिर्फ़ WAV के लिए यह चरण छोड़ दें।
+3. **पेयर करें।** अगर फ़ोन अभी पेयर नहीं है, तो Studio को स्क्रीन पर खुला रखें। यह 20 सेकंड तक कंप्यूटर खोजेगा। अपने कंप्यूटर के नाम पर टैप करें। दोनों स्क्रीन पर **कंप्यूटर की आईडी और छह अंकों का कोड** मिलाएँ। दोनों सही हों तभी फ़ोन पर **ठीक है** और फिर Windows पर **अनुमति दें** चुनें। फ़र्क़ दिखे तो **मना करें** चुनें। आप कंप्यूटर पर दिख रहा पेयरिंग का QR कोड भी स्कैन कर सकते हैं।
+4. फ़ोन पर **माइक चालू करें** पर टैप करें और माइक की अनुमति दें। कॉल के लिए Windows पर **USB माइक चालू करें** चुनें और कॉल ऐप में इनपुट के लिए **Line (AirMic Studio)** चुनें। स्पीकर वही रखें। माइक का इस्तेमाल रोकने के लिए फ़ोन पर **बंद करें** दबाएँ।
+
+बिना ड्राइवर के WAV सुनने के लिए **स्थानीय स्ट्रीम का URL कॉपी करें** चुनें और उसी कंप्यूटर पर OBS या VLC में लिंक खोलें। Opus बंद होने पर, अगर डिवाइस सपोर्ट करे तो 48 kHz स्टीरियो Float32 मिलता है। मोनो माइक की आवाज़ दोनों चैनलों में एक जैसी होगी।
+
+<a id="es"></a>
+
+## Español
+
+**Solo para pruebas privadas. No distribuyas esta versión.** El micrófono virtual usa el [identificador USB 1209:0002](https://pid.codes/1209/0002/), compartido y reservado para pruebas internas.
+
+1. Abre `AirMic-Studio.exe` en Windows e instala `AirMic-Studio.apk` en Android. Usa Studio 0.3 en ambos y conéctalos a la misma red de confianza. Al iniciar, el PC no reproduce el sonido del micrófono.
+2. **Micrófono de Windows opcional.** Si falta USBip en Windows x64, detén las transferencias de archivos. Los dispositivos USB, incluidos los discos externos, podrían desconectarse y volver a conectarse. Pulsa **Configurar micrófono USB** y autoriza la descarga de USBip 0.9.8.1. Dale permisos de administrador al instalador. Al terminar, reinicia Windows manualmente y vuelve a abrir Studio. Para usar WAV, omite este paso.
+3. **Vincula el teléfono.** Si aún no está vinculado, mantén Studio en primer plano mientras busca durante 20 segundos. Toca tu PC en la lista. Compara **el ID del PC y el código de seis dígitos** en ambas pantallas. Solo si los dos coinciden, pulsa **Aceptar** en el teléfono y luego **Permitir** en Windows. Si hay alguna diferencia, pulsa **Rechazar**. También puedes escanear el QR de vinculación del PC.
+4. Pulsa **Activar micrófono** en el teléfono y permite el acceso. Para llamadas, elige **Usar como micrófono USB** en Windows y selecciona **Line (AirMic Studio)** como entrada en la app de llamadas. Conserva tus altavoces habituales. Pulsa **Detener** en el teléfono para dejar de usar el micrófono.
+
+Para recibir WAV sin instalar el controlador, pulsa **Copiar URL del flujo local** y abre el enlace en OBS o VLC en ese PC. Con Opus desactivado, Studio usa estéreo Float32 a 48 kHz si el dispositivo lo admite. Si el micrófono es mono, ambos canales reciben la misma señal.
+
+<a id="ar"></a>
+
+## العربية
+
+**للاختبار الخاص فقط. لا توزّع هذا الإصدار.** يستخدم الميكروفون الافتراضي [معرّف USB المشترك 1209:0002](https://pid.codes/1209/0002/) المخصّص للاختبارات الداخلية.
+
+1. افتح `AirMic-Studio.exe` على Windows وثبّت `AirMic-Studio.apk` على هاتف Android. استخدم Studio 0.3 على كلا الجهازين ووصّلهما بالشبكة الموثوقة نفسها. عند بدء التشغيل، لن تسمع صوت الميكروفون عبر مكبّرات الكمبيوتر.
+2. **إعداد ميكروفون Windows اختياري.** إذا لم يكن USBip مثبّتًا على Windows x64، فأوقف نقل الملفات أولًا. قد ينقطع اتصال أجهزة USB، بما فيها وحدات التخزين الخارجية، ثم يعود. انقر على **إعداد ميكروفون USB** ووافق على تنزيل USBip 0.9.8.1. امنح برنامج التثبيت صلاحيات المسؤول، ثم أعد تشغيل Windows يدويًا وافتح Studio من جديد. يمكنك تخطّي هذه الخطوة إذا اخترت بث WAV.
+3. **الاقتران.** إذا لم تقرن الهاتف بعد، فأبقِ Studio مفتوحًا أمامك على الهاتف أثناء البحث الذي يستمر 20 ثانية. اختر الكمبيوتر من القائمة وقارن **معرّف الكمبيوتر والرمز المكوّن من ستة أرقام** على الشاشتين. إذا تطابق الاثنان، فاضغط على **حسنًا** على الهاتف ثم **السماح** على Windows. إذا اختلف أيّ منهما، فاختر **رفض**. يمكنك أيضًا مسح رمز QR للاقتران من شاشة الكمبيوتر.
+4. اضغط على **تشغيل الميكروفون** على الهاتف واسمح للتطبيق باستخدامه. للمكالمات، اختر **استخدامه كميكروفون USB** على Windows ثم اختر **Line (AirMic Studio)** كجهاز إدخال في تطبيق المكالمات. أبقِ مكبّرات الصوت المعتادة. اضغط على **إيقاف** على الهاتف لإنهاء استخدام الميكروفون.
+
+لبث WAV محليًا من دون تثبيت برنامج تشغيل، اختر **نسخ رابط البث المحلي** وافتح الرابط في OBS أو VLC على الكمبيوتر نفسه. عند إيقاف Opus، يدعم Studio صوت ستيريو بتنسيق Float32 وتردّد 48 كيلوهرتز إذا كان جهازك يدعمه. يُرسل الصوت الأحادي نفسه إلى القناتين.
+
+<a id="fr"></a>
+
+## Français
+
+**Essai privé uniquement. Ne diffusez pas cette version.** Le micro virtuel utilise [l’identifiant USB partagé 1209:0002](https://pid.codes/1209/0002/), réservé aux essais internes.
+
+1. Ouvrez `AirMic-Studio.exe` sous Windows et installez `AirMic-Studio.apk` sur Android. Utilisez Studio 0.3 sur les deux appareils et connectez-les au même réseau de confiance. Au démarrage, le son du micro ne sort pas des haut-parleurs du PC.
+2. **Micro Windows facultatif.** Si USBip manque sous Windows x64, arrêtez les transferts de fichiers. Les périphériques USB, y compris les disques externes, peuvent se déconnecter puis se reconnecter. Cliquez sur **Configurer le micro USB** et autorisez le téléchargement d’USBip 0.9.8.1. Accordez les droits d’administrateur au programme d’installation. Une fois l’installation terminée, redémarrez Windows manuellement et rouvrez Studio. Pour le flux WAV, passez cette étape.
+3. **Associez le téléphone.** Tant qu’il n’est pas associé, laissez Studio au premier plan sur le téléphone. La recherche dure 20 secondes. Touchez votre PC et comparez **l’identifiant du PC et le code à six chiffres** sur les deux écrans. Si les deux correspondent, touchez **OK** sur le téléphone puis cliquez sur **Accepter** sous Windows. Sinon, cliquez sur **Refuser**. Vous pouvez aussi scanner le QR d’association sur l’écran du PC.
+4. Touchez **Activer le micro** sur le téléphone et autorisez l’accès. Pour vos appels, cliquez sur **Utiliser comme micro USB** sous Windows et sélectionnez **Line (AirMic Studio)** comme entrée dans l’application d’appel. Gardez vos haut-parleurs habituels. Touchez **Arrêter** sur le téléphone pour libérer le micro.
+
+Pour recevoir le flux WAV sans pilote, cliquez sur **Copier l’URL du flux local** et ouvrez le lien dans OBS ou VLC sur ce même PC. Avec Opus désactivé, Studio utilise le format Float32 stéréo à 48 kHz si le matériel le permet. Une source mono envoie le même son sur les deux canaux.
+
+<a id="bn"></a>
+
+## বাংলা
+
+**শুধু ব্যক্তিগত পরীক্ষার জন্য। এই সংস্করণটি কাউকে দেবেন না।** ভার্চুয়াল মাইকের [USB আইডি 1209:0002](https://pid.codes/1209/0002/) একাধিক প্রকল্পে ব্যবহৃত হয়। এটি শুধু অভ্যন্তরীণ পরীক্ষার জন্য সংরক্ষিত।
+
+1. Windows-এ `AirMic-Studio.exe` খুলুন আর Android ফোনে `AirMic-Studio.apk` ইনস্টল করুন। দুটোতেই Studio 0.3 ব্যবহার করুন এবং একই বিশ্বস্ত নেটওয়ার্কে যুক্ত করুন। শুরুতে কম্পিউটারের স্পিকারে মাইকের শব্দ শোনা যাবে না।
+2. **Windows-এ মাইক সেট আপ করা ঐচ্ছিক।** Windows x64-এ USBip না থাকলে আগে ফাইল ট্রান্সফার থামান। এক্সটার্নাল ড্রাইভসহ USB ডিভাইসগুলোর সংযোগ বিচ্ছিন্ন হয়ে আবার যুক্ত হতে পারে। **USB মাইক সেট আপ করুন** বেছে নিয়ে USBip 0.9.8.1 ডাউনলোডের অনুমতি দিন। ইনস্টলারকে অ্যাডমিনের অনুমতি দিন। কাজ শেষ হলে নিজে Windows রিস্টার্ট করে আবার Studio খুলুন। শুধু WAV ব্যবহার করলে এই ধাপটি বাদ দিন।
+3. **ফোন যুক্ত করুন।** ফোনটি এখনও পেয়ার করা না থাকলে Studio স্ক্রিনে খোলা রাখুন। এটি ২০ সেকেন্ড ধরে কম্পিউটার খুঁজবে। তালিকায় আপনার কম্পিউটারে ট্যাপ করুন। দুই স্ক্রিনে **কম্পিউটারের আইডি আর ছয় অঙ্কের কোড** মিলিয়ে দেখুন। দুটোই মিললে তবেই ফোনে **ঠিক আছে** আর তারপর Windows-এ **অনুমতি দিন** বেছে নিন। না মিললে **প্রত্যাখ্যান করুন** বেছে নিন। চাইলে কম্পিউটারের পেয়ারিং QR কোডও স্ক্যান করতে পারেন।
+4. ফোনে **মাইক চালু করুন** ট্যাপ করে মাইক ব্যবহারের অনুমতি দিন। কলের জন্য Windows-এ **USB মাইক চালু করুন** বেছে নিন। কলের অ্যাপে ইনপুট হিসেবে **Line (AirMic Studio)** নির্বাচন করুন। স্পিকার আগেরটাই রাখুন। মাইক ব্যবহার শেষ হলে ফোনে **বন্ধ করুন** ট্যাপ করুন।
+
+ড্রাইভার ছাড়া WAV পেতে **স্থানীয় স্ট্রিমের URL কপি করুন** বেছে নিয়ে একই কম্পিউটারে OBS বা VLC-তে লিংকটি খুলুন। Opus বন্ধ থাকলে এবং ডিভাইস সমর্থন করলে 48 kHz স্টেরিও Float32 অডিও পাবেন। মোনো মাইকের শব্দ দুই চ্যানেলেই এক হবে।
+
+<a id="pt"></a>
+
+## Português do Brasil
+
+**Somente para testes privados. Não redistribua esta versão.** O microfone virtual usa o [identificador USB compartilhado 1209:0002](https://pid.codes/1209/0002/), reservado para testes internos.
+
+1. Abra `AirMic-Studio.exe` no Windows e instale `AirMic-Studio.apk` no Android. Use o Studio 0.3 nos dois aparelhos e conecte ambos à mesma rede de confiança. Ao iniciar, o PC não reproduz o áudio do microfone.
+2. **Microfone do Windows opcional.** Se o USBip ainda não estiver instalado no Windows x64, interrompa as transferências de arquivos. Dispositivos USB, inclusive discos externos, podem se desconectar e voltar a se conectar. Clique em **Configurar microfone USB** e autorize o download do USBip 0.9.8.1. Dê permissão de administrador ao instalador. Depois da instalação, reinicie o Windows manualmente e abra o Studio de novo. Se for usar WAV, pule esta etapa.
+3. **Pareie o celular.** Com o celular ainda sem pareamento, deixe o Studio aberto em primeiro plano. A busca dura 20 segundos. Toque no seu PC e confira **o ID do PC e o código de seis dígitos** nas duas telas. Só se os dois forem iguais, toque em **OK** no celular e depois em **Permitir** no Windows. Se houver diferença, clique em **Recusar**. Outra opção é ler o QR code de pareamento na tela do PC.
+4. No celular, toque em **Ativar microfone** e permita o acesso. Para chamadas, clique em **Usar como microfone USB** no Windows e selecione **Line (AirMic Studio)** como entrada no app de chamadas. Mantenha os alto-falantes de sempre. Toque em **Parar** no celular para liberar o microfone.
+
+Para receber WAV sem instalar o driver, clique em **Copiar URL do fluxo local** e abra o link no OBS ou VLC no mesmo PC. Com o Opus desativado, o Studio usa estéreo Float32 a 48 kHz quando o aparelho oferece suporte. Se o microfone for mono, os dois canais recebem o mesmo áudio.
+
+<a id="ru"></a>
+
+## Русский
+
+**Только для закрытого тестирования. Не распространяйте эту сборку.** Виртуальный микрофон использует [общий тестовый идентификатор USB 1209:0002](https://pid.codes/1209/0002/). Он зарезервирован для внутренних испытаний.
+
+1. В Windows запустите `AirMic-Studio.exe`, а на Android установите `AirMic-Studio.apk`. На обоих устройствах нужна версия Studio 0.3. Подключите их к одной доверенной сети. По умолчанию звук с телефона на колонки не выводится.
+2. **Для звонков можно настроить микрофон в Windows.** Если на компьютере с Windows x64 нет USBip, сначала остановите передачу файлов. USB-устройства, в том числе внешние диски, могут переподключиться. Нажмите **Настроить USB-микрофон** и подтвердите загрузку USBip 0.9.8.1. Разрешите запуск установщика с правами администратора. После установки вручную перезагрузите Windows и снова откройте Studio. Для потока WAV этот шаг можно пропустить.
+3. **Подключите телефон.** Если телефон ещё не связан с ПК, оставьте Studio открытым на экране телефона. Поиск идёт 20 секунд. Нажмите на свой ПК в списке. Сверьте **ID компьютера и шестизначный код** на обоих экранах. Только если совпадают оба, нажмите **ОК** на телефоне, а затем **Разрешить** в Windows. Если есть расхождения, нажмите **Отклонить**. Можно также отсканировать QR-код для подключения с экрана ПК.
+4. На телефоне нажмите **Включить микрофон** и разрешите доступ к нему. Для звонков в Windows нажмите **Включить USB-микрофон**. В приложении для звонков выберите **Line (AirMic Studio)** в качестве микрофона. Оставьте привычные колонки или наушники. Чтобы освободить микрофон, нажмите **Остановить** на телефоне.
+
+Чтобы получать WAV без драйвера, нажмите **Копировать адрес потока** и откройте ссылку в OBS или VLC на том же ПК. Если Opus выключен и устройство поддерживает стереозапись в формате Float32, Studio передаёт стереозвук с частотой 48 кГц. У монофонического источника оба канала звучат одинаково.
+
+<a id="ur"></a>
+
+## اردو
+
+**صرف نجی جانچ کے لیے۔ یہ ورژن کسی اور کو نہ دیں۔** ورچوئل مائیک کی [مشترکہ USB آئی ڈی 1209:0002](https://pid.codes/1209/0002/) صرف اندرونی جانچ کے لیے مختص ہے۔
+
+1. Windows پر `AirMic-Studio.exe` کھولیں اور Android فون پر `AirMic-Studio.apk` انسٹال کریں۔ دونوں پر Studio 0.3 استعمال کریں اور انہیں ایک ہی قابلِ اعتماد نیٹ ورک سے جوڑیں۔ شروع میں مائیک کی آواز کمپیوٹر کے اسپیکر پر نہیں آتی۔
+2. **Windows میں مائیک سیٹ اپ کرنا اختیاری ہے۔** اگر Windows x64 پر USBip انسٹال نہیں تو پہلے فائلوں کی منتقلی روک دیں۔ بیرونی ڈرائیوز سمیت USB ڈیوائسز کا کنکشن کچھ دیر کے لیے منقطع ہو کر بحال ہو سکتا ہے۔ **USB مائیک سیٹ اپ کریں** منتخب کریں اور USBip 0.9.8.1 ڈاؤن لوڈ کرنے کی اجازت دیں۔ انسٹالر کو ایڈمن کی اجازت دیں۔ انسٹالیشن کے بعد خود Windows ری اسٹارٹ کریں اور Studio دوبارہ کھولیں۔ صرف WAV کے لیے یہ مرحلہ چھوڑ دیں۔
+3. **فون جوڑیں۔** اگر فون پہلے سے منسلک نہیں تو Studio کو فون کی اسکرین پر کھلا رکھیں۔ ایپ 20 سیکنڈ تک کمپیوٹر تلاش کرے گی۔ فہرست میں اپنے کمپیوٹر پر ٹیپ کریں۔ دونوں اسکرینوں پر **کمپیوٹر کی آئی ڈی اور چھ ہندسوں کا کوڈ** ملائیں۔ دونوں یکساں ہوں تب ہی فون پر **ٹھیک ہے** اور پھر Windows پر **اجازت دیں** منتخب کریں۔ اگر کوئی فرق ہو تو **انکار کریں** منتخب کریں۔ آپ کمپیوٹر پر نظر آنے والا پیئرنگ کا QR کوڈ بھی اسکین کر سکتے ہیں۔
+4. فون پر **مائیک آن کریں** پر ٹیپ کریں اور مائیک استعمال کرنے کی اجازت دیں۔ کال کے لیے Windows پر **بطور USB مائیک استعمال کریں** منتخب کریں اور کال کی ایپ میں ان پٹ کے لیے **Line (AirMic Studio)** چنیں۔ اسپیکر وہی رہنے دیں۔ مائیک کا استعمال روکنے کے لیے فون پر **بند کریں** پر ٹیپ کریں۔
+
+ڈرائیور کے بغیر WAV کے لیے **مقامی اسٹریم کا لنک کاپی کریں** منتخب کریں۔ اسی کمپیوٹر پر OBS یا VLC میں لنک کھولیں۔ اگر Opus بند ہو اور ڈیوائس میں سہولت موجود ہو تو Studio سے 48 kHz سٹیریو Float32 آڈیو ملتی ہے۔ مونو مائیک کی آواز دونوں چینلوں میں ایک جیسی ہو گی۔
+
+<a id="id"></a>
+
+## Bahasa Indonesia
+
+**Khusus untuk pengujian pribadi. Jangan sebarkan versi ini.** Mikrofon virtual menggunakan [ID USB bersama 1209:0002](https://pid.codes/1209/0002/) yang dikhususkan untuk pengujian internal.
+
+1. Buka `AirMic-Studio.exe` di Windows dan instal `AirMic-Studio.apk` di Android. Gunakan Studio 0.3 pada kedua perangkat dan hubungkan keduanya ke jaringan tepercaya yang sama. Saat aplikasi dibuka, suara mikrofon belum diputar melalui speaker PC.
+2. **Mikrofon Windows bersifat opsional.** Jika USBip belum terpasang di Windows x64, hentikan transfer berkas terlebih dahulu. Perangkat USB, termasuk drive eksternal, bisa terputus lalu tersambung kembali. Klik **Siapkan mikrofon USB** dan setujui unduhan USBip 0.9.8.1. Izinkan penginstal berjalan sebagai administrator. Setelah selesai, mulai ulang Windows secara manual dan buka kembali Studio. Lewati langkah ini untuk WAV.
+3. **Sandingkan ponsel.** Jika ponsel belum disandingkan, biarkan Studio terbuka di layar ponsel. Pencarian berlangsung selama 20 detik. Ketuk PC Anda, lalu cocokkan **ID PC dan kode enam digit** di kedua layar. Hanya jika keduanya cocok, ketuk **Oke** di ponsel lalu klik **Izinkan** di Windows. Jika ada perbedaan, klik **Tolak**. Anda juga bisa memindai kode QR penyandingan di layar PC.
+4. Ketuk **Aktifkan mikrofon** di ponsel dan izinkan akses mikrofon. Untuk panggilan, klik **Jadikan mikrofon USB** di Windows, lalu pilih **Line (AirMic Studio)** sebagai input di aplikasi panggilan. Tetap gunakan speaker biasa. Ketuk **Hentikan** di ponsel untuk mengakhiri penggunaan mikrofon.
+
+Untuk menerima WAV tanpa driver, klik **Salin URL siaran lokal**, lalu buka tautannya di OBS atau VLC pada PC yang sama. Saat Opus dinonaktifkan, Studio menggunakan stereo Float32 48 kHz jika perangkat mendukungnya. Jika mikrofon mono, kedua kanal menerima suara yang sama.

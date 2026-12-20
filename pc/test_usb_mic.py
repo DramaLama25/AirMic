@@ -12,7 +12,7 @@ import threading
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import usb_mic
 import test_usb_hardware as hardware
@@ -66,7 +66,8 @@ class UsbMicTests(unittest.TestCase):
             time.sleep(.005)
 
     def start(self, mode="normal"):
-        def spawn():
+        def spawn(low_latency):
+            self.assertFalse(low_latency)
             self.child = subprocess.Popen(
                 [sys.executable, "-B", __file__, "--fake", mode, str(self.capture)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -79,6 +80,13 @@ class UsbMicTests(unittest.TestCase):
         self.addCleanup(self.wait, lambda: bridge.state in ("failed", "closed"), 8)
         self.addCleanup(bridge.close)
         return bridge
+
+    def test_low_latency_must_be_explicit(self):
+        with patch.object(usb_mic.subprocess, "Popen") as launch:
+            usb_mic._spawn(False)
+            self.assertEqual(launch.call_args.args[0], [str(usb_mic.HELPER)])
+            usb_mic._spawn(True)
+            self.assertEqual(launch.call_args.args[0], [str(usb_mic.HELPER), "--low-latency"])
 
     def test_driver_and_packaged_helper_required(self):
         root = Path(self.folder)
@@ -255,6 +263,28 @@ class UsbMicTests(unittest.TestCase):
 
 class StereoValidationTests(unittest.TestCase):
     """Verify the manual test's analyzer using memory buffers only."""
+
+    def test_measure_delay_uses_precise_clock_and_continuous_audio(self):
+        client = SimpleNamespace(name="fixture", timed=None, exclusive=False)
+        clock = [0.0]
+
+        def advance(seconds):
+            clock[0] += seconds
+
+        def deliver(packet):
+            self.assertNotEqual(packet, hardware.SILENCE)  # Would reset the real USB queue.
+            client.timed.append((clock[0] + .01325, packet))
+
+        with patch.object(hardware.time, "perf_counter", side_effect=lambda: clock[0]), \
+                patch.object(hardware.time, "sleep", side_effect=advance), redirect_stdout(StringIO()):
+            samples = hardware.measure_delay(SimpleNamespace(sendall=deliver), [client])["fixture"]
+            self.assertEqual(len(samples), 8)
+            for value in samples:
+                self.assertAlmostEqual(value, 13.25)
+            self.assertIsNone(client.timed)
+            with self.assertRaises(OSError):
+                hardware.measure_delay(SimpleNamespace(sendall=Mock(side_effect=OSError)), [client])
+            self.assertIsNone(client.timed)
 
     def test_sub_pcm16_stereo_and_exact_native_bits(self):
         pair = (1000, 1500)

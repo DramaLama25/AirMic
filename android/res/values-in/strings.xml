@@ -100,4 +100,7 @@
     <string name="setup_help">Bantuan koneksi</string>
     <string name="setup_steps">Di AirMic Studio untuk Windows, pilih jaringan yang digunakan ponsel Anda.\n\nPilih “%1$s” di PC, lalu di ponsel. Pastikan ID di kedua layar sama sebelum memasukkan PIN 8 digit. Anda juga bisa memindai kode QR.\n\nKetuk “%2$s”. Di aplikasi panggilan pada PC, pilih mikrofon yang ditampilkan di AirMic Studio.</string>
     <string name="discovery_help">PC tidak muncul? Jaringan Wi-Fi tamu dan beberapa VPN bisa menghalangi pencarian perangkat. Pastikan Windows Firewall mengizinkan AirMic Studio menggunakan jaringan pribadi Anda. Coba pindai kode QR atau gunakan tethering USB.</string>
+    <string name="nearby_pcs">PC di sekitar · Ketuk untuk menyandingkan</string>
+    <string name="pair_compare">Pastikan ID PC dan kode di kedua layar sama. Ketuk “Oke” di sini, lalu setujui permintaan penyandingan di PC.</string>
+    <string name="pair_failed">Penyandingan gagal atau permintaan kedaluwarsa. Coba lagi atau pindai kode QR.</string>
 </resources>

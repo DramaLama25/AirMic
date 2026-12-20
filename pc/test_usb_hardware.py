@@ -1,6 +1,6 @@
 r"""Manual Windows integration test. Run only on a PC prepared for USB/IP.
 
-    python pc/test_usb_hardware.py C:\path\to\airmic-usb.exe [--exclusive]
+    python pc/test_usb_hardware.py C:\path\to\airmic-usb.exe [--exclusive] [--measure-delay] [--low-latency]
 
 Requires the receiver's Python dependencies and rnnoise.dll beside audio.py.
 Close other AirMic sessions first. The helper temporarily attaches a USB mic.
@@ -9,6 +9,8 @@ never requests the default input and never changes Windows privacy or volume.
 Windows can change its default input on device arrival. The two shared clients
 check channel separation and signals below one PCM16 step. Add --exclusive to
 also require a native 48 kHz stereo PCM32 stream and exact sample bytes.
+Use --measure-delay for local TLS send to WASAPI callback timings. This
+excludes Android recording, Wi-Fi and the downstream calling application.
 """
 import argparse
 from array import array
@@ -23,6 +25,7 @@ import queue
 import re
 import socket
 import ssl
+from statistics import median
 import subprocess
 import sys
 import threading
@@ -53,7 +56,7 @@ def endpoints(sd):
 
 
 def wait_for_device(sd, present, timeout):
-    deadline = time.monotonic() + timeout
+    deadline = time.perf_counter() + timeout
     while True:
         matches = endpoints(sd)
         if not present and not matches and not studio_present():
@@ -72,18 +75,19 @@ def wait_for_device(sd, present, timeout):
             require(inputs >= 2 and outputs == 0, "Expected stereo capture with no playback")
             if studio_present():
                 return device
-        if time.monotonic() >= deadline:
+        if time.perf_counter() >= deadline:
             raise RuntimeError("AirMic input did not appear" if present else
                                "AirMic still enumerates after helper exit. Check USB/IP attachment.")
         time.sleep(.5)
 
 
 @contextmanager
-def attach(exe, timeout):
+def attach(exe, timeout, low_latency=False):
     # Inherit stderr for the helper's driver diagnostics. An asynchronous read
     # lets us bound startup even if the driver never completes the attachment.
     ready = queue.Queue()
-    child = subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    args = [str(exe)] + (["--low-latency"] if low_latency else [])
+    child = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              bufsize=0, creationflags=subprocess.CREATE_NO_WINDOW)
 
     def read_status():
@@ -221,6 +225,7 @@ class Client:
         self.name = f"{'exclusive' if exclusive else 'shared'} client {number}"
         self.exclusive = exclusive
         self.frames = deque(maxlen=1024)
+        self.timed = None
         self.warnings = 0
         # Require native PCM32 on USB and Float32 on the Windows shared path.
         dtype = "int32" if exclusive else "float32"
@@ -232,16 +237,99 @@ class Client:
         print(f"{self.name}: 48000 Hz stereo {dtype}", flush=True)
 
     def collect(self, data, count, timing, status):
+        timed = self.timed
+        if timed is not None:
+            # Python 3.12 on Windows uses ~15.6 ms ticks for monotonic().
+            # Timestamp both ends with QueryPerformanceCounter instead.
+            arrived = time.perf_counter()
         if status:
             self.warnings += 1
-        self.frames.append(bytes(data))
+        raw = bytes(data)
+        self.frames.append(raw)
+        if timed is not None:
+            timed.append((arrived, raw))
 
     def check(self, phase, frequencies, reference):
         label = f"{phase}, {self.name}, warnings {self.warnings}"
         check_stereo(b"".join(tuple(self.frames)), frequencies, reference, self.exclusive, label)
 
 
-def exercise(receiver, send, clients):
+def _delays(blocks, sent, exclusive):
+    """Match the first callback containing each distinct tone after a quiet gap."""
+    # Analyze only after transmission so signal processing cannot skew timing.
+    # Mono markers have the same frequency on both sides. Use the left channel.
+    samples = array("f")
+    onsets = []
+    last_loud = -1
+    for arrived, raw in blocks:
+        require(len(raw) % 8 == 0, "Incomplete stereo callback")
+        values = array("i" if exclusive else "f", raw)[::2]
+        if exclusive:
+            values = array("f", (v / 2**31 for v in values))
+        for i, value in enumerate(values, len(samples)):
+            if abs(value) > 2**-14:
+                if i - last_loud >= RATE // 20:  # At least 50 ms of silence.
+                    onsets.append((arrived, i))
+                last_loud = i
+        samples.extend(values)
+
+    delays = []
+    for started, hz in sent:
+        for arrived, index in onsets:
+            delta = arrived - started
+            if 0 <= delta <= .300 and tone_fraction(samples[index:index + RATE // 50], hz) > .55:
+                # Count the actual block arrival, with no interpolation or
+                # subtraction of presumed buffering or callback intervals.
+                delays.append(delta * 1000)
+                break
+    return delays
+
+
+def measure_delay(sender, clients):
+    """Measure an open unity-gain Float32 loopback path. Returns ms per client."""
+    require(clients and all(c.timed is None for c in clients), "Expected idle capture clients")
+    bursts = {20 + 20*i: 900 + 300*i for i in range(8)}
+    packets = {hz: tone((hz, hz), .25) for hz in bursts.values()}
+    # Digital zero is a phone mute command in the receiver. Keep the
+    # adaptive buffer live between bursts with a signal below the onset
+    # threshold, so this measures steady-state delivery after startup.
+    quiet = tone((200, 200), 2 ** -20)
+    records = [deque(maxlen=4096) for _ in clients]
+    sent = []
+    try:
+        for client, blocks in zip(clients, records):
+            client.timed = blocks
+        deadline = time.perf_counter()
+        packet = quiet
+        for block in range(200):
+            if block in bursts:
+                hz = bursts[block]
+                packet = packets[hz]
+                sent.append((time.perf_counter(), hz))
+            elif block % 20 == 5:
+                packet = quiet
+            sender.sendall(packet)
+            deadline += .010
+            time.sleep(max(0, deadline - time.perf_counter()))
+    finally:
+        for client in clients:
+            client.timed = None
+
+    results = {}
+    for client, blocks in zip(clients, records):
+        require(len(blocks) < blocks.maxlen, f"{client.name} timing buffer overflow")
+        values = _delays(tuple(blocks), sent, client.exclusive)
+        count = f"{len(values)}/{len(sent)}"
+        require(values, f"{client.name} matched {count} local markers within 300 ms")
+        print(f"Local TLS send to WASAPI callback, {client.name}, {count} markers, "
+              f"min {min(values):.1f} ms, median {median(values):.1f} ms, "
+              f"max {max(values):.1f} ms", flush=True)
+        require(len(values) >= len(sent) - 1, f"{client.name} missed multiple timing markers")
+        results[client.name] = values
+    return results
+
+
+def exercise(receiver, send, clients, measure=False):
     frames = queue.Queue(maxsize=12)
     receiver.listeners.add(frames)
     # Disable speech filters and use known gain to verify post-filter samples.
@@ -255,7 +343,7 @@ def exercise(receiver, send, clients):
         expected = () if muted or sender is None else frequencies
         reference = (array("f", (x * 10 ** (-6 / 20) for x in array("f", packet))).tobytes()
                      if expected else SILENCE)
-        deadline = time.monotonic()
+        deadline = time.perf_counter()
         for block in range(145):
             if block == 70:  # Flush startup, mute transitions and WASAPI buffering.
                 for client in clients:
@@ -274,7 +362,7 @@ def exercise(receiver, send, clients):
             require(len(processed) == 3840, "Expected 10 ms of stereo Float32")
             send(processed, reset=muted or sender is None)
             deadline += .010
-            time.sleep(max(0, deadline - time.monotonic()))
+            time.sleep(max(0, deadline - time.perf_counter()))
         for client in clients:
             client.check(name, expected, reference)
 
@@ -285,8 +373,24 @@ def exercise(receiver, send, clients):
             phase("resume with swapped tones", sender, stereo[::-1])
             phase("digital silence", sender)
             phase("below one PCM16 step", sender, stereo, amplitude=2 ** -17)
-        until = time.monotonic() + 2
-        while receiver.peer is not None and time.monotonic() < until:
+            if measure:
+                # The standalone harness forwards listener data to its own
+                # helper pipe. A running Studio app already does this itself.
+                class Forward:
+                    @staticmethod
+                    def sendall(block):
+                        sender.sendall(block)
+                        processed = frames.get(timeout=2)
+                        require(processed == block, "Latency test requires unfiltered unity gain")
+                        send(processed)
+
+                receiver.controls.gain = 0
+                try:
+                    measure_delay(Forward, clients)
+                finally:
+                    receiver.controls.gain = -6
+        until = time.perf_counter() + 2
+        while receiver.peer is not None and time.perf_counter() < until:
             time.sleep(.01)
         phase("phone disconnected", None)
     finally:
@@ -298,6 +402,8 @@ def main():
     parser.add_argument("helper", type=Path, help="Trusted local airmic-usb.exe")
     parser.add_argument("--timeout", type=int, default=35, help="Seconds per attach or detach step")
     parser.add_argument("--exclusive", action="store_true", help="Also test native PCM32 capture")
+    parser.add_argument("--measure-delay", action="store_true", help="Time local TLS send to WASAPI callback")
+    parser.add_argument("--low-latency", action="store_true", help="Test adaptive fast-start USB buffering")
     args = parser.parse_args()
     exe = args.helper.resolve()
     if sys.platform != "win32" or not exe.is_file() or exe.suffix.lower() != ".exe" or args.timeout < 1:
@@ -309,14 +415,15 @@ def main():
     require(not endpoints(sd), "An AirMic endpoint already exists. Refusing to open it.")
     receiver = Receiver("127.0.0.1", ipaddress.ip_network("127.0.0.0/8"), 0)
     try:
-        with attach(exe, args.timeout) as send:
+        print("USB buffering:", "adaptive" if args.low_latency else "normal")
+        with attach(exe, args.timeout, args.low_latency) as send:
             device = wait_for_device(sd, True, args.timeout)
             with ExitStack() as stack:
                 clients = [Client(sd, device, stack, i) for i in (1, 2)]
-                exercise(receiver, send, clients)
+                exercise(receiver, send, clients, args.measure_delay)
             if args.exclusive:
                 with ExitStack() as stack:
-                    exercise(receiver, send, [Client(sd, device, stack, 1, exclusive=True)])
+                    exercise(receiver, send, [Client(sd, device, stack, 1, exclusive=True)], args.measure_delay)
     finally:
         receiver.close()
         wait_for_device(sd, False, args.timeout)

@@ -100,4 +100,7 @@
     <string name="setup_help">Aide à la connexion</string>
     <string name="setup_steps">Dans AirMic Studio sous Windows, choisissez le réseau auquel votre téléphone est connecté.\n\nSélectionnez « %1$s » sur le PC, puis sur le téléphone. Vérifiez que les identifiants sont identiques avant de saisir le code PIN à 8 chiffres. Vous pouvez aussi scanner le QR code.\n\nAppuyez sur « %2$s ». Dans votre appli d’appel sur le PC, choisissez le micro indiqué par AirMic Studio.</string>
     <string name="discovery_help">Le PC reste introuvable ? Les réseaux Wi-Fi invités et certains VPN peuvent bloquer la détection. Vérifiez que le pare-feu Windows autorise AirMic Studio sur votre réseau privé. Essayez de scanner le QR code ou d’utiliser le partage de connexion USB.</string>
+    <string name="nearby_pcs">PC à proximité · Touchez un PC pour l’associer</string>
+    <string name="pair_compare">Vérifiez que l’identifiant du PC et le code sont identiques sur les deux écrans. Appuyez sur « OK » ici, puis acceptez l’association sur le PC.</string>
+    <string name="pair_failed">L’association a échoué ou la demande a expiré. Réessayez ou scannez le QR code.</string>
 </resources>

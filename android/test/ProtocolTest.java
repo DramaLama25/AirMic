@@ -93,6 +93,40 @@ public class ProtocolTest {
         }
     }
 
+    private static void declineBeforePhoneApproval() throws Exception {
+        InetAddress local = InetAddress.getLoopbackAddress();
+        try (SSLServerSocket listener = (SSLServerSocket)server.getServerSocketFactory()
+                .createServerSocket(0, 1, local)) {
+            listener.setSoTimeout(3000);
+            CompletableFuture<Void> pc = CompletableFuture.runAsync(() -> {
+                try (SSLSocket child = (SSLSocket)listener.accept()) {
+                    child.setSoTimeout(3000);
+                    byte[] auth = child.getInputStream().readNBytes(33);
+                    check(new String(auth, StandardCharsets.US_ASCII).equals("J" + " ".repeat(32)));
+                    child.getOutputStream().write("V020304N".getBytes(StandardCharsets.US_ASCII));
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            String endpoint = "AirMic2|10.1.1.2|" + listener.getLocalPort() + "|" + pin;
+            Socket outer = new Socket() {
+                @Override public void connect(SocketAddress host, int timeout) throws IOException {
+                    super.connect(new InetSocketAddress(local, listener.getLocalPort()), timeout);
+                }
+            };
+            List<String> shown = new ArrayList<>();
+            long start = System.nanoTime();
+            try {
+                Pairing.join(endpoint, outer, shown::add, () -> false);
+                throw new AssertionError("Unexpected approval");
+            } catch (IOException decline) {
+                check(shown.equals(List.of("020304")));
+                check(outer.isClosed() && System.nanoTime() - start < 3_000_000_000L);
+            }
+            pc.get(3, TimeUnit.SECONDS);
+        }
+    }
+
     private static void localizedPins() throws Exception {
         for (String code : List.of("01234567", "٠١٢٣٤٥٦٧", "۰۱۲۳۴۵۶۷", "০১২৩৪৫৬৭", "०१२३४५६७",
                 "０１２３４５６７", "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟", "0١২३4５𝟞7")) {
@@ -172,6 +206,7 @@ public class ProtocolTest {
         checkCode("AirMic2|192.168.50.10|48765|" + pin + "|" + token);
         localizedPins();
         cancelDiscovery();
+        declineBeforePhoneApproval();
         exchange('F', false);
         exchange('Y', false);  // Legacy receiver must fail closed.
         exchange('B', false);

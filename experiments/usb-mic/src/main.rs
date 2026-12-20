@@ -60,7 +60,10 @@ fn main() -> Result<(), String> {
     if !cli.is_file() {
         return Err("Install the signed usbip-win2 client first".into());
     }
-    let audio = Arc::new(Audio::default());
+    let low_latency = std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == "--low-latency");
+    let audio = Arc::new(Audio::new(low_latency));
     let server = Server::start(0, Arc::new(MonotonicClock::new())).map_err(|e| e.to_string())?;
     let device = Arc::new(Guard::new(
         Uac2Device::new(config(), audio.clone())?,
