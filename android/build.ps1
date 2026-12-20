@@ -51,7 +51,17 @@ try {
     Invoke-BuildTool "$Jdk\bin\java.exe" @('-cp',"$Tools\lib\d8.jar",'com.android.tools.r8.D8',
         '--release','--min-api','26','--lib',$Platform,'--output',$tmp,"$tmp\app.jar",'deps\zxing.jar')
     Invoke-BuildTool "$Jdk\bin\jar.exe" @('uf',"$tmp\raw.apk",'-C',$tmp,'classes.dex')
-    Invoke-BuildTool "$Tools\zipalign.exe" @('-p','4',"$tmp\raw.apk","$tmp\aligned.apk")
+    foreach ($abi in 'arm64-v8a','armeabi-v7a','x86_64','x86') {
+        $lib = "lib/$abi/libairmic_opus.so"
+        if (!(Test-Path "deps/opus/$lib")) { throw 'Build all four Opus libraries with android\opus\build.ps1 first.' }
+        # Optimized and stripped C objects may retain assertion paths.
+        $binary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Resolve-Path "deps/opus/$lib").Path))
+        if ($binary -match '(?i)[a-z]:[\\/]Users[\\/]' -or $binary -match '/(?:home|Users)/[^/]+/') {
+            throw "Local profile path found in $abi encoder. Rebuild with the CMake prefix maps."
+        }
+        Invoke-BuildTool "$Jdk\bin\jar.exe" @('uf',"$tmp\raw.apk",'-C','deps/opus',$lib)
+    }
+    Invoke-BuildTool "$Tools\zipalign.exe" @('-P','16','4',"$tmp\raw.apk","$tmp\aligned.apk")
     Invoke-BuildTool "$Jdk\bin\java.exe" @('-jar',"$Tools\lib\apksigner.jar",'sign','--ks',$key,
         '--ks-pass',"file:$password",'--v4-signing-enabled','false','--out',$Output,"$tmp\aligned.apk")
     Invoke-BuildTool "$Jdk\bin\java.exe" @('-jar',"$Tools\lib\apksigner.jar",'verify','--verbose','--print-certs',$Output)

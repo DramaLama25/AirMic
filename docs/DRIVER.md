@@ -59,7 +59,7 @@ The test opens only the explicitly named Studio input. It requires two simultane
 
 ## Results and limitations
 
-A Float32-only USB descriptor enumerated on the test PC but failed to produce a Windows recording input. The PCM32 build passed shared Float32 and exclusive PCM32 capture, including channel separation, swapped tones, sub-16-bit levels, mute, resume, digital silence, disconnect and removal. See [test results](STUDIO.md#what-was-checked). Earlier live mono results do not establish native stereo or high-resolution capture on any Android phone.
+A Float32-only USB descriptor enumerated on the test PC but failed to produce a Windows recording input. The 0.2 packaged build passed Opus from the x86_64 Android emulator through two Windows capture clients. The PCM32 build passed shared Float32 and exclusive PCM32 capture, including channel separation, swapped tones, sub-16-bit levels, mute, resume, digital silence, disconnect and removal. See [test results](STUDIO.md#what-was-checked). Earlier live mono results do not establish native stereo or high-resolution capture on any Android phone.
 
 ## Before publishing the USB build
 

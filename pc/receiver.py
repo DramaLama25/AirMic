@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import psutil
+import wireless
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -128,7 +129,7 @@ class Phone(socketserver.BaseRequestHandler):
                 if not hmac.compare_digest(auth[:32], app.token.encode()):
                     phone.sendall(b"N")
                     return
-                if auth[32:] != b"\n":
+                if auth[32:] not in (b"\n", b"U"):
                     reply = app.remote_noise(auth[32:], read_exact(phone, 16))
                     phone.sendall(reply)
                     return
@@ -143,10 +144,14 @@ class Phone(socketserver.BaseRequestHandler):
                             if app.closed:
                                 return
                             app.phone = phone
-                            app.started = time.monotonic()
-                            app.peer = self.client_address[0]
+                            if auth[32:] != b"U":
+                                app.started = time.monotonic()
+                                app.peer = self.client_address[0]
                             app.control_key = secrets.token_bytes(16)
                             app.discovery = None
+                        if auth[32:] == b"U":
+                            wireless.receive(app, phone, filters, self.client_address[0])
+                            return
                         # Explicit Float32 acknowledgement prevents a legacy
                         # mono client from starting a stream with this format.
                         phone.sendall(b"F" + app.control_key)
@@ -155,6 +160,7 @@ class Phone(socketserver.BaseRequestHandler):
                     try:
                         with app.audio_lock:
                             app.phone = app.peer = None
+                            app.using_opus = False
                             app.control_key = None
                             app.clear_outputs()
                     finally:
@@ -270,12 +276,14 @@ class Receiver:
         self.exclusive = threading.Lock()
         self.audio_lock = threading.Lock()
         self.generation = 0
+        self.mute_revision = 0
         self.tls, fingerprint = session_tls()
         self.token = secrets.token_hex(16)
         self.control_key = None
         self.discovery = None
         self.listeners = set()
         self.phone = self.peer = self.download = self.local = None
+        self.using_opus = False
         self.closed = False
         self.server = serve(PhoneServer((address, port), Phone), subnet, self)
         self.port = self.server.server_address[1]
@@ -349,6 +357,7 @@ class Receiver:
         with self.audio_lock:
             if self.controls.muted != muted:
                 self.controls.muted = muted
+                self.mute_revision += 1
                 self.clear_outputs()
 
     def receive_audio(self, phone, filters):

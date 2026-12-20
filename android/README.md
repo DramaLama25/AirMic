@@ -28,9 +28,13 @@ Arabic and Urdu use a right-to-left layout. IP addresses and signed gain reading
 
 The app and notification share the same controls. If you tap the same **Mute** command twice before the button updates, the mic stays muted. AirMic ignores delayed controls from previous connections. A new session starts unmuted.
 
+## Shortcuts and the live notification
+
+Use [the Studio guide](../docs/STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) to add the Quick Settings tile or home-screen widget. Android 16 decides whether to promote the ongoing notification. A notification timer starts after the first confirmed input block. Changing mute or language keeps the elapsed time. The app binds starts to an in-memory pairing and ignores stale mute or stop commands.
+
 ## Mic settings
 
-Studio starts in **Natural** at 0 dB. The live format reports the app input. Android may convert the underlying signal. When stereo is unavailable Studio can send mono on both channels. **Keep screen on while streaming** works while this screen is visible.
+Studio starts in **Natural** at 0 dB. **Mono input** forces one Android channel, duplicated to stereo. For lower network use, stop recording before turning on **Use less Wi-Fi data (Opus)**. The default uncompressed connection preserves the most detail. The live format reports the app input. Android may convert the underlying signal. When stereo is unavailable Studio can send mono on both channels. **Keep screen on while streaming** works while this screen is visible.
 
 AirMic remembers the input name, preset, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
 
@@ -71,8 +75,8 @@ Follow [the build instructions](../BUILD.md) before running tests. Each check co
 
 On a real phone, test camera focus and input selection. While streaming, lock the screen and confirm that the receiver continues getting audio. Mute from the notification, change presets and confirm that the receiver stays silent until you unmute. Stop and immediately restart, then check the selected input and Bluetooth audio again. Test each wired, USB and Bluetooth device you intend to use. In a private test session, disconnect an explicitly selected external mic and confirm that the stream stops. Phone power management, competing apps and vendor audio processing can change the result.
 
-ZXing Core is used under the Apache License 2.0. See [the notices](NOTICES.txt) and [the license](ZXING-LICENSE.txt), also available in the app under **Open source licenses**.
+The included native Opus encoder uses the [Xiph.Org license](../pc/licenses/Opus.txt). ZXing Core is used under the Apache License 2.0. See [the notices](NOTICES.txt) and [the license](ZXING-LICENSE.txt), also available in the app under **Open source licenses**.
 
 ## Wire format
 
-See [the Studio protocol](../docs/DESIGN.md#on-the-wire) for the AirMic2 QR, discovery, per-session noise control, 3,840-byte audio blocks and older client rejection.
+See [the Studio protocol](../docs/DESIGN.md#on-the-wire) for the AirMic2 QR, discovery, per-session noise control, 3,840-byte uncompressed audio blocks, the encrypted Opus option and older client rejection.

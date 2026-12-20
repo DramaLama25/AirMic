@@ -9,7 +9,8 @@ try {
     if ($LASTEXITCODE) {throw 'Could not generate test certificate.'}
     & "$Jdk\bin\javac.exe" -encoding UTF-8 -cp deps\zxing.jar -d $build src\Pairing.java test\ProtocolTest.java `
         src\MicGain.java src\StudioPcm.java test\MicGainTest.java test\StudioPcmTest.java `
-        src\InputChoice.java src\SessionControls.java test\ControlTest.java
+        src\InputChoice.java src\SessionControls.java test\ControlTest.java `
+        src\ShortcutPolicy.java test\ShortcutPolicyTest.java
     if ($LASTEXITCODE) {throw 'Could not compile tests.'}
     & "$Jdk\bin\java.exe" -cp "$build;deps\zxing.jar" local.airmic.phone.ProtocolTest "$build\dummy.p12"
     if ($LASTEXITCODE) {throw 'Test failure.'}
@@ -19,6 +20,8 @@ try {
     if ($LASTEXITCODE) {throw 'Studio audio format test failed.'}
     & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.ControlTest
     if ($LASTEXITCODE) {throw 'Microphone control test failed.'}
+    & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.ShortcutPolicyTest
+    if ($LASTEXITCODE) {throw 'Shortcut privacy test failed.'}
 } finally {
     Pop-Location
 }

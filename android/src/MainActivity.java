@@ -29,11 +29,12 @@ public final class MainActivity extends Activity {
     private TextView micSummary, liveGain, sourceName, activeInput;
     private ProgressBar liveLevel;
     private PcNoiseControl pcNoise;
+    private Switch wireless;
     private boolean keepScreenOn;
-    private AlertDialog settingsDialog, inputDialog, helpDialog, noticesDialog, usbDialog;
+    private AlertDialog settingsDialog, inputDialog, helpDialog, noticesDialog, usbDialog, setupDialog;
     private boolean cameraWasOpen;
     private PcFinder finder;
-    private enum Screen { SETTINGS, INPUT, HELP, NOTICES, SCANNER, USB }
+    private enum Screen { SETTINGS, INPUT, HELP, NOTICES, SCANNER, USB, SETUP }
     private Screen restore;
 
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -83,6 +84,18 @@ public final class MainActivity extends Activity {
         add(page, b, -1, -2, 12);
         return b;
     }
+    private void actionRow(Button first, Button second) {
+        LinearLayout row = new LinearLayout(this);
+        LinearLayout.LayoutParams next = new LinearLayout.LayoutParams(0, -1, 1);
+        if (first != null) {
+            first.setTextSize(15);
+            row.addView(first, new LinearLayout.LayoutParams(0, -1, 1));
+            next.setMarginStart(dp(8));
+        }
+        second.setTextSize(15);
+        row.addView(second, next);
+        add(page, row, -1, -2, 12);
+    }
     private Switch toggle(int label) {
         Switch control = new Switch(this);
         control.setText(label);
@@ -96,6 +109,7 @@ public final class MainActivity extends Activity {
         page.removeAllViews();
         ((ScrollView)page.getParent()).scrollTo(0, 0);
         ImageView mark = new ImageView(this);
+        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         mark.setImageResource(R.drawable.icon);
         add(page, mark, dp(52), dp(52), 8);
         text(page, "AirMic Studio", 24, textColor, 10, true);
@@ -137,6 +151,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onResume() {
         super.onResume();
+        MicWidget.refresh(this);
         resumed = true;
         cameraWasOpen = false;
         if (restore == Screen.SCANNER && allowed(Manifest.permission.CAMERA)) pendingScan = true;
@@ -146,6 +161,7 @@ public final class MainActivity extends Activity {
         if (restore == Screen.SETTINGS || restore == Screen.INPUT || restore == Screen.HELP) showSettings();
         if (restore == Screen.NOTICES) showNotices();
         if (restore == Screen.USB) showUsbSetup();
+        if (restore == Screen.SETUP) showSetupHelp();
         restore = null;
     }
     @Override public void onPause() {
@@ -163,6 +179,7 @@ public final class MainActivity extends Activity {
     // value is never written to disk and cannot reopen the camera on cold start.
     @Override public Object onRetainNonConfigurationInstance() {
         if (cameraWasOpen) return Screen.SCANNER;
+        if (setupDialog != null && setupDialog.isShowing()) return Screen.SETUP;
         if (usbDialog != null && usbDialog.isShowing()) return Screen.USB;
         if (noticesDialog != null && noticesDialog.isShowing()) return Screen.NOTICES;
         if (helpDialog != null && helpDialog.isShowing()) return Screen.HELP;
@@ -175,6 +192,7 @@ public final class MainActivity extends Activity {
         // A dialog belongs to this activity's window. Recreate it in the new
         // theme instead of retaining a reference to the previous context.
         if (usbDialog != null) usbDialog.dismiss();
+        if (setupDialog != null) setupDialog.dismiss();
         if (noticesDialog != null) noticesDialog.dismiss();
         if (helpDialog != null) helpDialog.dismiss();
         if (inputDialog != null) inputDialog.dismiss();
@@ -194,6 +212,7 @@ public final class MainActivity extends Activity {
         @Override public void run() {
             if (!resumed) return;
             updateScreen(StreamService.current);
+            if (StreamService.current != null) endScan();
             if (scanner == null) {
                 StreamService s = StreamService.current;
                 if (s != null) closeFinder();
@@ -219,11 +238,13 @@ public final class MainActivity extends Activity {
 
     private void drawHome(StreamService s) {
         header();
-        Pairing pair = StreamService.pairing;
+        Pairing pair = s != null && s.session != null ? s.session : StreamService.pairing;
         boolean muted = s != null && s.controls.muted();
         String status = getString(pair == null ? R.string.pair_title : s == null ? R.string.ready :
                 !s.live ? R.string.connecting : muted ? R.string.muted : R.string.live);
-        text(page, status, 29, muted ? warning : textColor, 32, true);
+        TextView heading = text(page, status, 29, muted ? warning : textColor, 32, true);
+        if (Build.VERSION.SDK_INT >= 28) heading.setAccessibilityHeading(true);
+        heading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         String explain = getString(pair == null ? R.string.pair_help : s == null ? R.string.ready_help :
                 !s.live ? R.string.connecting_help : muted ? R.string.muted_help : R.string.live_help);
         text(page, explain, 16, secondaryText, 9, false);
@@ -242,29 +263,22 @@ public final class MainActivity extends Activity {
         page.addView(new Space(this), 1, dp(12));
         if (s == null) {
             if (pair != null) action(getString(R.string.start_mic), true, v -> askMic());
-            LinearLayout connect = new LinearLayout(this);
-            Button scan = button(getString(pair == null ? R.string.scan : R.string.rescan),
-                    pair == null, v -> askCamera());
-            Button find = button(getString(R.string.find_pc), false, v -> findPc());
-            scan.setTextSize(15);
-            find.setTextSize(15);
-            LinearLayout.LayoutParams next = new LinearLayout.LayoutParams(0, -1, 1);
-            if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-                connect.addView(scan, new LinearLayout.LayoutParams(0, -1, 1));
-                next.setMarginStart(dp(8));
-            }
-            connect.addView(find, next);
-            add(page, connect, -1, -2, 12);
+            boolean camera = getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+            Button scan = camera ? button(getString(pair == null ? R.string.scan : R.string.rescan),
+                    pair == null, v -> askCamera()) : null;
+            actionRow(scan, button(getString(R.string.find_pc), !camera && pair == null, v -> findPc()));
             action(getString(R.string.mic_settings), false, v -> showSettings());
-            action(getString(R.string.usb_setup), false, v -> showUsbSetup());
-            if (StreamService.message != 0 && (!allowed(Manifest.permission.CAMERA)
-                    || !allowed(Manifest.permission.RECORD_AUDIO))) {
+            actionRow(button(getString(R.string.setup_help), false, v -> showSetupHelp()),
+                    button(getString(R.string.usb_setup), false, v -> showUsbSetup()));
+            if ((StreamService.message == R.string.allow_camera && !allowed(Manifest.permission.CAMERA))
+                    || (StreamService.message != 0 && !allowed(Manifest.permission.RECORD_AUDIO))) {
                 action(getString(R.string.permissions), false, v -> startActivity(new Intent(
                         android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + getPackageName()))));
             }
             TextView license = text(page, getString(R.string.licenses), 13, secondaryText, 14, false);
-            license.setMinimumHeight(dp(44));
+            license.setMinimumHeight(dp(48));
+            license.setFocusable(true);
             license.setOnClickListener(v -> showNotices());
         } else {
             if (s.live) {
@@ -296,6 +310,13 @@ public final class MainActivity extends Activity {
                 .setNegativeButton(R.string.close, null).show();
     }
 
+    private void showSetupHelp() {
+        String steps = getString(R.string.setup_steps, getString(R.string.find_pc), getString(R.string.start_mic));
+        setupDialog = new AlertDialog.Builder(this).setTitle(R.string.setup_help)
+                .setMessage(steps + "\n\n" + getString(R.string.discovery_help))
+                .setPositiveButton(R.string.close, null).show();
+    }
+
     private void openNetworkSettings() {
         // Android has no public intent for USB tethering alone. Leave changes
         // to the user and fall back to general settings on vendor-specific UIs.
@@ -314,14 +335,20 @@ public final class MainActivity extends Activity {
         // The meter floor keeps log10 defined for digital silence.
         boolean streaming = s != null && s.live;
         pcNoise.bind(streaming && !s.closing ? s : null);
+        if (wireless.isEnabled() != (s == null)) {
+            wireless.setEnabled(s == null);
+            wireless.setTextColor(s == null ? textColor : secondaryText);
+        }
         float peak = streaming && !s.controls.muted() ? s.level : 0;
         int db = (int)Math.round(20 * Math.log10(Math.max(.001, peak)));
         liveLevel.setProgress(Math.max(0, 60 + db));
         String out = db <= -60 ? getString(R.string.quiet) : MicSettings.decibels(this, db, false);
-        liveGain.setText(!streaming ? getString(R.string.meter_idle) : s.controls.muted() ? getString(R.string.muted) :
-                getString(R.string.meter_live, out, MicSettings.decibels(this, s.gainDb, false)));
+        String reading = !streaming ? getString(R.string.meter_idle) : s.controls.muted() ? getString(R.string.muted) :
+                getString(R.string.meter_live, out, MicSettings.decibels(this, s.gainDb, false));
+        if (!reading.contentEquals(liveGain.getText())) liveGain.setText(reading);
         liveGain.setTextColor(db >= -2 ? warning : accent);
-        sourceName.setText(streaming ? s.routeLabel(this) + "  •  " + s.sourceDescription(this) : getString(R.string.saved));
+        String source = streaming ? s.routeLabel(this) + "  •  " + s.sourceDescription(this) : getString(R.string.saved);
+        if (!source.contentEquals(sourceName.getText())) sourceName.setText(source);
     }
 
     private void pickInput(Button button) {
@@ -353,15 +380,17 @@ public final class MainActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setBackgroundColor(background);
         scroll.addView(body);
-        text(body, getString(R.string.mic_settings), 23, textColor, 0, true);
+        TextView title = text(body, getString(R.string.mic_settings), 23, textColor, 0, true);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         liveGain = text(body, "", 14, accent, 14, true);
         liveLevel = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         liveLevel.setMax(60);
+        // TalkBack can read the dB values above. A duplicate percentage is misleading.
+        liveLevel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         add(body, liveLevel, -1, dp(14), 4);
         sourceName = text(body, "", 13, secondaryText, 4, false);
         pcNoise = new PcNoiseControl(toggle(R.string.pc_noise), secondaryText, warning);
         add(body, pcNoise, -1, -2, 0);
-        updateLevels(StreamService.current);
         Button input = new Button(this);
         input.setAllCaps(false);
         input.setTextColor(accent);
@@ -372,6 +401,15 @@ public final class MainActivity extends Activity {
         input.setText(getString(R.string.input_button, MicInput.label(this, MicInput.selected.displayName())));
         input.setOnClickListener(v -> pickInput(input));
         add(body, input, -1, -2, 12);
+        Switch mono = toggle(R.string.mono_input);
+        mono.setChecked(MicSettings.active.mono);
+        mono.setOnCheckedChangeListener((control, checked) -> {
+            MicSettings old = MicSettings.active;
+            new MicSettings(old.mode, old.automatic, old.db, checked).save(this);
+            micSummary.setText(MicSettings.active.summary(this));
+        });
+        add(body, mono, -1, -2, 8);
+        text(body, getString(R.string.mono_help), 13, secondaryText, 0, false);
 
         RadioGroup modes = new RadioGroup(this);
         modes.setOrientation(LinearLayout.VERTICAL);
@@ -406,6 +444,7 @@ public final class MainActivity extends Activity {
             MicSettings selected = MicSettings.active;
             caption.setText(getString(selected.automatic ? R.string.gain_limit : R.string.manual_gain,
                     MicSettings.decibels(this, selected.db, true)));
+            if (Build.VERSION.SDK_INT >= 30) slider.setStateDescription(caption.getText());
             directions.setText(selected.automatic ? getString(R.string.auto_help) : getString(R.string.manual_help,
                     MicSettings.decibels(this, -12, false), MicSettings.decibels(this, -6, false)));
             hint.setText(hints[selected.mode]);
@@ -418,7 +457,7 @@ public final class MainActivity extends Activity {
                     // Store the preset first. Updating the switch can run its
                     // listener immediately. The equality check below prevents
                     // that callback from replacing the preset's gain.
-                    MicSettings selected = MicSettings.preset(i);
+                    MicSettings selected = MicSettings.preset(i, MicSettings.active.mono);
                     selected.save(this);
                     auto.setChecked(selected.automatic);
                     slider.setProgress(selected.db);
@@ -433,7 +472,7 @@ public final class MainActivity extends Activity {
             // won't jump straight to the maximum auto setting.
             StreamService s = StreamService.current;
             int manual = s != null && s.live && !s.controls.muted() ? s.gainDb : Math.min(old.db, 12);
-            MicSettings selected = new MicSettings(old.mode, checked, checked ? 24 : manual);
+            MicSettings selected = new MicSettings(old.mode, checked, checked ? 24 : manual, old.mono);
             selected.save(this);
             slider.setProgress(selected.db);
             sync.run();
@@ -441,18 +480,34 @@ public final class MainActivity extends Activity {
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar bar, int value, boolean user) {
                 if (!user) return;
-                new MicSettings(MicSettings.active.mode, auto.isChecked(), value).save(MainActivity.this);
+                MicSettings old = MicSettings.active;
+                new MicSettings(old.mode, old.automatic, value, old.mono).save(MainActivity.this);
                 sync.run();
             }
             public void onStartTrackingTouch(SeekBar bar) {}
             public void onStopTrackingTouch(SeekBar bar) {}
         });
+        wireless = toggle(R.string.opus_mode);
+        wireless.setChecked(MicSettings.wireless(this));
+        wireless.setOnCheckedChangeListener((control, checked) -> {
+            // A session can begin between a button click and the next UI refresh.
+            if (StreamService.current != null) {
+                control.setChecked(MicSettings.wireless(this));
+                return;
+            }
+            MicSettings.setWireless(this, checked);
+            micSummary.setText(MicSettings.active.summary(this));
+        });
+        add(body, wireless, -1, -2, 12);
+        text(body, getString(R.string.opus_help), 13, secondaryText, 0, false);
+        updateLevels(StreamService.current);
         Switch screen = toggle(R.string.keep_screen);
         screen.setChecked(keepScreenOn);
         screen.setOnCheckedChangeListener((control, checked) -> {
             keepScreenOn = checked;
             getPreferences(MODE_PRIVATE).edit().putBoolean("keepScreenOn", checked).apply();
             updateScreen(StreamService.current);
+            if (StreamService.current != null) endScan();
         });
         add(body, screen, -1, -2, 8);
         AlertDialog dialog = new AlertDialog.Builder(this).setView(scroll).create();
@@ -470,6 +525,7 @@ public final class MainActivity extends Activity {
             if (dialog != settingsDialog) return;
             pcNoise.bind(null);
             pcNoise = null;
+            wireless = null;
             liveGain = sourceName = null;
             liveLevel = null;
         });
@@ -516,7 +572,7 @@ public final class MainActivity extends Activity {
         if (pendingStart) return;
         closeFinder();
         try {
-            startForegroundService(new Intent(this, StreamService.class).setAction(SessionControls.START));
+            startForegroundService(new Intent(this, StreamService.class).setAction(ShortcutPolicy.appStart()));
         } catch (RuntimeException e) {
             StreamService.message = R.string.allow_mic_settings;
         }
@@ -539,6 +595,11 @@ public final class MainActivity extends Activity {
     }
 
     private void beginScan() {
+        if (StreamService.current != null) {
+            pendingScan = false;
+            endScan();
+            return;
+        }
         pendingScan = !resumed;
         if (pendingScan) return;
         closeFinder();
@@ -563,8 +624,12 @@ public final class MainActivity extends Activity {
         endScan();
     }
     boolean onCode(String code) {
+        if (!resumed || scanner == null || StreamService.current != null) {
+            endScan();
+            return false;
+        }
         try {
-            StreamService.pairing = new Pairing(code);
+            StreamService.setPairing(this, new Pairing(code));
             StreamService.message = 0;
             endScan();
             return true;

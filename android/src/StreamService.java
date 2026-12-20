@@ -24,13 +24,19 @@ public final class StreamService extends Service {
     private static final ReentrantLock captureLock = new ReentrantLock();
     private final Object recorderLock = new Object();
     private AudioRecord activeRecorder;
-    private static final String CHANNEL = "mic";
+    static final String CHANNEL = "mic";
 
     // The launcher and service share one process. Keep the scanned secret in memory
     // only, so neither the QR nor the token is written to preferences or logs.
     static Pairing pairing;
     Pairing session;
     static StreamService current;
+
+    static void setPairing(Context context, Pairing next) {
+        pairing = next;
+        ShortcutPolicy.invalidateStarts();
+        MicWidget.refresh(context);
+    }
     // Store IDs, not translated messages. The activity may be recreated in a
     // different language while an error or an active route is still visible.
     static int message;
@@ -39,12 +45,14 @@ public final class StreamService extends Service {
     volatile int gainDb;
     private volatile int sourceLabel;
     private volatile StudioPcm.Format captureFormat;
+    private volatile boolean wireless;
     private volatile boolean sourceFallback, sourceWide, routing;
     volatile String routed = "";
     private volatile long lastWrite, setupDeadline;
     private final Socket socket = new Socket();
     private final Handler main = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
+    private long liveSince = -1;
 
     private PendingIntent command(String action) {
         Intent i = new Intent(this, StreamService.class).setAction(action);
@@ -59,9 +67,28 @@ public final class StreamService extends Service {
                 .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
                 .setContentTitle(getString(!live ? R.string.notification_connecting :
                         controls.muted() ? R.string.notification_muted : R.string.live))
-                .setContentText("AirMic Studio  •  " + MicSettings.leftToRight(this, pairing.host.getHostAddress()));
-        if (live) b.addAction(new Notification.Action.Builder(null,
-                getString(controls.muted() ? R.string.unmute : R.string.mute), command(controls.muteAction())).build());
+                .setContentText("AirMic Studio  •  " + MicSettings.leftToRight(this, (session == null ? pairing : session).host.getHostAddress()));
+        if (Build.VERSION.SDK_INT >= 31)
+            b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        if (live) {
+            // System UI advances the timer without waking the app each second.
+            // Rebuilding for mute or a language change preserves elapsed time.
+            long now = SystemClock.elapsedRealtime();
+            if (liveSince < 0) liveSince = now;
+            b.setWhen(System.currentTimeMillis() - (now - liveSince))
+                    .setShowWhen(true).setUsesChronometer(true);
+            Notification.Action.Builder mute = new Notification.Action.Builder(null,
+                    getString(controls.muted() ? R.string.unmute : R.string.mute), command(controls.muteAction()));
+            if (Build.VERSION.SDK_INT >= 31) mute.setAuthenticationRequired(controls.muted());
+            b.addAction(mute.build());
+            if (Build.VERSION.SDK_INT >= 36) {
+                // Public Notification.EXTRA_REQUEST_PROMOTED_ONGOING key, added
+                // after our compile SDK. Android decides whether to promote it.
+                Bundle extras = new Bundle();
+                extras.putBoolean("android.requestPromotedOngoing", true);
+                b.addExtras(extras);
+            }
+        }
         return b.addAction(new Notification.Action.Builder(null, getString(R.string.stop), command(controls.stop)).build()).build();
     }
 
@@ -87,6 +114,7 @@ public final class StreamService extends Service {
         // AudioRecord may convert the device format. Report only what the app
         // receives, without claiming native precision or independent mics.
         String details = format.rate / 1000 + " kHz · " + (format.floating ? "Float32" : "PCM16");
+        if (wireless) details += " · " + c.getString(R.string.opus_active);
         return label + "\n" + c.getString(format.channels == 2 ? R.string.app_stereo :
                 R.string.app_mono, MicSettings.leftToRight(c, details));
     }
@@ -100,15 +128,36 @@ public final class StreamService extends Service {
     }
 
     private void updateNotification() {
-        if (!closing) getSystemService(NotificationManager.class).notify(1, notification());
+        if (closing || current != this) return;
+        getSystemService(NotificationManager.class).notify(1, notification());
+        refreshShortcuts();
+    }
+
+    private void refreshShortcuts() {
+        MicTile.refresh();
+        MicWidget.refresh(this);
+    }
+
+    // Called on the main thread by all four control surfaces. A delayed
+    // widget, tile or notification action must not change another session.
+    boolean control(String action) {
+        if (current != this || closing) return false;
+        if (controls.stop.equals(action)) {
+            finishSession(0);
+            return true;
+        }
+        if (!live || !ShortcutPolicy.changeMute(controls, action, ShortcutActivity.unlocked(this))) return false;
+        updateNotification();
+        return true;
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         String action = intent == null ? null : intent.getAction();
         if (current == this && !closing) {
-            if (controls.stop.equals(action)) finishSession(0);
-            else if (live && controls.applyMute(action)) updateNotification();
-        } else if (current == null && !closing && pairing != null && SessionControls.START.equals(action)) {
+            control(action);
+        } else if (current == null && !closing && pairing != null &&
+                (ShortcutPolicy.appStart().equals(action) || ShortcutActivity.accepts(action))) {
+            ShortcutPolicy.invalidateStarts();
             MicSettings.load(this);
             MicInput.load(this);
             current = this;
@@ -125,6 +174,7 @@ public final class StreamService extends Service {
                 Pairing target = session = pairing.newSession();
                 new Thread(() -> stream(target), "AirMic audio").start();
                 main.postDelayed(checkConnection, 2000);
+                refreshShortcuts();
             } catch (RuntimeException e) {
                 finishSession(R.string.start_error);
             }
@@ -133,6 +183,7 @@ public final class StreamService extends Service {
             // capture, clear a previous error or discard a newer Start intent.
             stopSelfResult(id);
         }
+        ShortcutActivity.complete(action);
         // An OS restart must never begin capturing audio without a new user action.
         return START_NOT_STICKY;
     }
@@ -158,14 +209,20 @@ public final class StreamService extends Service {
 
     private void stream(Pairing target) {
         int error = R.string.lost;
-        try (SSLSocket tls = target.connect(socket)) {
-            if (!closing) capture(tls.getOutputStream());
+        wireless = MicSettings.wireless(this);
+        try (SSLSocket tls = target.connect(socket, wireless)) {
+            if (wireless) {
+                try (OpusOutput opus = new OpusOutput(target, tls)) {
+                    if (!closing) capture(opus);
+                }
+            } else if (!closing) capture(tls.getOutputStream());
         } catch (Pairing.Rejected e) {
-            error = e.busy ? R.string.busy : R.string.rejected;
+            error = e.busy ? R.string.busy : wireless ? R.string.opus_unavailable : R.string.rejected;
         } catch (SSLHandshakeException | GeneralSecurityException e) {
             error = R.string.verify_error;
         } catch (IOException e) {
-            if (!live) error = R.string.unreachable;
+            if (wireless) error = R.string.opus_unavailable;
+            else if (!live) error = R.string.unreachable;
         } catch (MicInput.Unavailable e) {
             error = R.string.input_error;
         } catch (RuntimeException e) {
@@ -256,7 +313,8 @@ public final class StreamService extends Service {
                     // device also unwinds Bluetooth. Both keep TLS and mute.
                     boolean begun = false;
                     while (!closing && choice == MicInput.selected) {
-                        StudioPcm.Probe probe = new StudioPcm.Probe(input.bluetooth, input.rate(),
+                        MicSettings preset = MicSettings.active;
+                        StudioPcm.Probe probe = new StudioPcm.Probe(input.bluetooth, input.rate(), preset.mono,
                                 SystemClock.elapsedRealtime());
                         setupDeadline = probe.deadline;
                         routing = true;
@@ -270,7 +328,7 @@ public final class StreamService extends Service {
                                 input.begin(this);
                                 begun = true;
                             }
-                            readPreset(input, choice, output, probe, silence);
+                            readPreset(input, choice, output, probe, silence, preset);
                         } finally {
                             setupDeadline = 0;
                         }
@@ -285,23 +343,19 @@ public final class StreamService extends Service {
     }
 
     private void readPreset(MicInput input, InputChoice choice, OutputStream output,
-                            StudioPcm.Probe probe, StudioPcm.StartupSilence silence) throws IOException {
-        int mode = MicSettings.active.mode;
-        while (!closing && choice == MicInput.selected && mode == MicSettings.active.mode) {
+                            StudioPcm.Probe probe, StudioPcm.StartupSilence silence,
+                            MicSettings preset) throws IOException {
+        while (!closing && choice == MicInput.selected && preset.sameCapture(MicSettings.active)) {
             StudioPcm.Format format = probe.next(SystemClock.elapsedRealtime());
             if (format == null) throw new MicInput.Unavailable();
-            AudioRecord mic = openMic(mode, input, format);
+            AudioRecord mic = openMic(preset.mode, input, format);
             if (mic == null) continue;
             try {
                 synchronized (recorderLock) {
                     if (closing) return;
                     activeRecorder = mic;
                 }
-                if (!live) {
-                    live = true;
-                    main.post(this::updateNotification);
-                }
-                if (readFormat(input, choice, output, probe, silence, mic, format, mode)) return;
+                if (readFormat(input, choice, output, probe, silence, mic, format, preset)) return;
             } finally {
                 synchronized (recorderLock) {
                     activeRecorder = null;
@@ -314,17 +368,22 @@ public final class StreamService extends Service {
     // False means this format failed before the selected route was confirmed.
     private boolean readFormat(MicInput input, InputChoice choice, OutputStream output,
                                StudioPcm.Probe probe, StudioPcm.StartupSilence silence,
-                               AudioRecord mic, StudioPcm.Format format, int mode) throws IOException {
+                               AudioRecord mic, StudioPcm.Format format, MicSettings preset) throws IOException {
         StudioPcm audio = new StudioPcm(format);
         int revision = controls.revision();
         while (!closing && choice == MicInput.selected) {
             MicSettings settings = MicSettings.active;
-            if (settings.mode != mode) return true;
+            if (!preset.sameCapture(settings)) return true;
             if (audio.offset() == 0) {
                 // Even a full mute cycle between two reads must discard
                 // the previous Bluetooth interpolation sample and gain.
                 int currentRevision = controls.revision();
-                if (revision != currentRevision) audio.silence();
+                if (revision != currentRevision) {
+                    audio.silence();
+                    // A quick mute cycle can finish between two recorder reads.
+                    // Explicitly break Opus history before the next live block.
+                    if (output instanceof OpusOutput) ((OpusOutput)output).resetHistory();
+                }
                 revision = currentRevision;
             }
             // Nonblocking first reads let us try another format if the recorder
@@ -343,7 +402,7 @@ public final class StreamService extends Service {
                 if (probe.confirmed()) throw e;
                 return false;
             }
-            if (closing || choice != MicInput.selected || mode != MicSettings.active.mode) return true;
+            if (closing || choice != MicInput.selected || !preset.sameCapture(MicSettings.active)) return true;
             switch (probe.observe(SystemClock.elapsedRealtime(), count, ready)) {
                 case WAIT:
                     // Discard all unconfirmed samples and avoid a busy loop.
@@ -361,12 +420,17 @@ public final class StreamService extends Service {
             if (!audio.append(count, ready)) continue;
             if (routing) {
                 silence.close();
+                if (output instanceof OpusOutput) ((OpusOutput)output).resetHistory();
                 lastWrite = SystemClock.elapsedRealtime();
                 setupDeadline = 0;
                 routing = false;
+                if (!live) {
+                    live = true;
+                    main.post(this::updateNotification);
+                }
             }
             audio.encode(controls.canSend(revision), settings.automatic, settings.db);
-            if (closing || choice != MicInput.selected || mode != MicSettings.active.mode) return true;
+            if (closing || choice != MicInput.selected || !preset.sameCapture(MicSettings.active)) return true;
             // Recheck immediately before writing. Bytes already queued
             // on the socket cannot be withdrawn.
             boolean allowed = controls.canSend(revision);
@@ -393,7 +457,10 @@ public final class StreamService extends Service {
             }
         }, "AirMic stop").start();
         if (wake != null && wake.isHeld()) wake.release();
-        if (current == this) current = null;
+        if (current == this) {
+            current = null;
+            refreshShortcuts();
+        }
     }
 
     private void finishSession(int error) {
@@ -402,6 +469,15 @@ public final class StreamService extends Service {
         closeResources();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        // stopWithTask also kills a freshly started mic when the transient
+        // tile/widget activity finishes. Ignore only that activity's task.
+        ComponentName root = rootIntent == null ? null : rootIntent.getComponent();
+        if (ShortcutPolicy.stopOnTaskRemoval(root == null ? null : root.getClassName(),
+                ShortcutActivity.class.getName())) finishSession(0);
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override public void onDestroy() {

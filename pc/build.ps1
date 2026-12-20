@@ -45,9 +45,12 @@ try {
     if ((Get-FileHash rnnoise.dll).Hash -ne '2ED431C1E2924D7F8C0E2B785D8F3A55A84B9CDDA649B0E7A82392636244EC1D') {
         throw 'Unexpected RNNoise library checksum'
     }
+    if (!(Test-Path opus.dll) -or !(Test-Path licenses\Opus.txt)) {
+        throw 'Build pc\opus.dll with experiments\opus-windows\build.ps1 before packaging Studio.'
+    }
     & $Python icon.py
     if ($LASTEXITCODE) { throw 'Could not create icons' }
-    & $Python -m PyInstaller --noconfirm --clean --windowed --onefile --name AirMic --icon AirMic.ico --collect-data customtkinter --additional-hooks-dir hooks --add-data 'logo.png:.' --add-data 'AirMic.ico:.' --add-data 'AirMic.apk:.' --add-data 'licenses:licenses' --add-binary 'rnnoise.dll:.' @usbArgs app.py
+    & $Python -m PyInstaller --noconfirm --clean --windowed --onefile --name AirMic --icon AirMic.ico --collect-data customtkinter --additional-hooks-dir hooks --add-data 'logo.png:.' --add-data 'AirMic.ico:.' --add-data 'AirMic.apk:.' --add-data 'licenses:licenses' --add-binary 'rnnoise.dll:.' --add-binary 'opus.dll:.' @usbArgs app.py
     if ($LASTEXITCODE) { throw 'Windows build failed' }
     Get-FileHash dist\AirMic.exe
 } finally {

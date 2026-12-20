@@ -91,4 +91,13 @@
     <string name="find_empty">未找到电脑。请在两台设备上重新点击“查找电脑”，或扫描二维码。</string>
     <string name="pin_instruction">确认此编号与电脑上显示的一致，然后输入电脑上的 8 位 PIN 码。</string>
     <string name="pin_error">配对失败。请核对编号和 PIN 码，然后重新查找电脑。</string>
+    <string name="mono_input">单声道输入</string>
+    <string name="mono_help">开启后，左右声道的声音相同。关闭后，设备支持时会优先使用立体声。</string>
+    <string name="opus_mode">节省 Wi-Fi 流量（Opus）</string>
+    <string name="opus_help">Opus 会压缩音频。如需传输未压缩的音频，请保持关闭。更改此设置前请先停止使用麦克风。</string>
+    <string name="opus_unavailable">Opus 连接失败。请检查电脑上的应用和防火墙设置，或在“麦克风设置”中关闭 Opus。</string>
+    <string name="opus_active">Opus · UDP</string>
+    <string name="setup_help">连接帮助</string>
+    <string name="setup_steps">在 Windows 版 AirMic Studio 中，选择手机正在使用的网络。\n\n先在电脑上点击“%1$s”，再在手机上点击同一按钮。确认两端显示的编号一致后，输入 8 位 PIN 码。也可以直接扫描二维码。\n\n点按“%2$s”。在电脑的通话应用中，选择 AirMic Studio 显示的麦克风。</string>
+    <string name="discovery_help">找不到电脑？访客 Wi-Fi 和部分 VPN 可能会阻止设备发现。请检查 Windows 防火墙是否允许 AirMic Studio 通过专用网络通信。也可以尝试扫描二维码或使用 USB 网络共享。</string>
 </resources>

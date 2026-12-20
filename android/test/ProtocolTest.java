@@ -45,6 +45,10 @@ public class ProtocolTest {
     }
 
     private static void exchange(char reply, boolean wrongPin) throws Exception {
+        exchange(reply, wrongPin, false);
+    }
+
+    private static void exchange(char reply, boolean wrongPin, boolean wireless) throws Exception {
         InetAddress local = InetAddress.getLoopbackAddress();
         try (SSLServerSocket listener = (SSLServerSocket)server.getServerSocketFactory()
                 .createServerSocket(0, 1, local)) {
@@ -54,9 +58,9 @@ public class ProtocolTest {
                     child.setSoTimeout(5000);
                     byte[] auth = child.getInputStream().readNBytes(33);
                     check(!wrongPin);
-                    check(new String(auth, StandardCharsets.US_ASCII).equals(token+"\n"));
+                    check(new String(auth, StandardCharsets.US_ASCII).equals(token+(wireless ? "U" : "\n")));
                     child.getOutputStream().write(reply);
-                    if (reply == 'F') {
+                    if (!wireless && reply == 'F') {
                         child.getOutputStream().write(new byte[16]);
                         byte[] audio = child.getInputStream().readNBytes(3840);
                         check(audio.length == 3840 && audio[3839] == 101);
@@ -75,15 +79,15 @@ public class ProtocolTest {
                 @Override public void connect(SocketAddress host, int timeout) throws IOException {
                     super.connect(new InetSocketAddress(local, listener.getLocalPort()), timeout);
                 }
-            }; SSLSocket tls = pairing.connect(outer)) {
-                check(!wrongPin && reply == 'F');
+            }; SSLSocket tls = pairing.connect(outer, wireless)) {
+                check(!wrongPin && !wireless && reply == 'F');
                 byte[] audio = new byte[3840];
                 audio[3839] = 101;
                 tls.getOutputStream().write(audio);
             } catch (SSLHandshakeException expected) {
                 check(wrongPin);
             } catch (Pairing.Rejected expected) {
-                check(reply == 'B' || reply == 'N' || reply == 'Y');
+                check(reply == 'B' || reply == 'N' || reply == 'Y' || (wireless ? reply == 'F' : reply == 'U'));
             }
             check(peer.get(7, TimeUnit.SECONDS));
         }
@@ -173,6 +177,10 @@ public class ProtocolTest {
         exchange('B', false);
         exchange('N', false);
         exchange('F', true);
+        exchange('U', false);
+        exchange('F', false, true);
+        exchange('Y', false, true);
+        exchange('N', false, true);
         System.out.println("PASS: QR rotation, private address validation, localized PINs, discovery cancellation, pinned TLS, auth, busy, denied, legacy rejection and Studio transfer.");
     }
 }

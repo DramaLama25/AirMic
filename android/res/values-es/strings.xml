@@ -91,4 +91,13 @@
     <string name="find_empty">No se encontró el PC. Vuelve a buscar en ambos dispositivos o escanea el código QR.</string>
     <string name="pin_instruction">Comprueba que este identificador coincida con el del PC e introduce su PIN de 8 cifras.</string>
     <string name="pin_error">No se pudo vincular. Comprueba el identificador y el PIN y vuelve a buscar.</string>
+    <string name="mono_input">Entrada mono</string>
+    <string name="mono_help">En mono, ambos canales reciben el mismo sonido. Desactiva esta opción para usar estéreo cuando esté disponible.</string>
+    <string name="opus_mode">Usar menos datos por Wi-Fi (Opus)</string>
+    <string name="opus_help">Opus comprime el audio. Deja esta opción desactivada para transmitir sin compresión. Detén el micrófono antes de cambiarla.</string>
+    <string name="opus_unavailable">Falló la conexión con Opus. Revisa la app del PC y el firewall o desactiva Opus en los ajustes del micrófono.</string>
+    <string name="opus_active">Opus · UDP</string>
+    <string name="setup_help">Ayuda de conexión</string>
+    <string name="setup_steps">En AirMic Studio para Windows, elige la red a la que está conectado el teléfono.\n\nPulsa «%1$s» primero en el PC y luego en el teléfono. Comprueba que coincidan los identificadores antes de introducir el PIN de 8 cifras. También puedes escanear el código QR.\n\nPulsa «%2$s». En la app de llamadas del PC, selecciona el micrófono que indica AirMic Studio.</string>
+    <string name="discovery_help">¿No aparece el PC? Las redes Wi-Fi de invitados y algunas VPN pueden impedir la detección. Comprueba que el firewall de Windows permita a AirMic Studio usar tu red privada. Prueba a escanear el código QR o a compartir internet por USB.</string>
 </resources>

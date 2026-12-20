@@ -19,15 +19,24 @@ The phone pins the exact certificate before sending a request over TLS on TCP 48
 
 | Request | Reply |
 | --- | --- |
+| 32-character token followed by `U` | Opus mode. The reply contains `U`, 16 random control bytes, a fresh 32-byte audio key and a two-byte UDP port in network order. |
 | 32-character token followed by LF | `F` and 16 random binary bytes scoped to this audio connection. `B` means busy and `N` means denied. Legacy clients expect a different acknowledgment. |
 | Token followed by `?`, `1` or `0` and the 16-byte connection key | Query, enable or disable PC noise reduction in a separate TLS session. Returns `1`, `0` or `N`. The key expires with the stream. |
 | `P` followed by eight PIN digits padded on the right with 24 ASCII spaces | `P` and the ASCII token on success, otherwise `N`. A used PIN cannot be recovered by cancelling after submission. |
 
 **Find PC** broadcasts the first four QR fields on the selected subnet to UDP 48767 for at most 90 seconds. No token, PIN or audio is broadcast. Android listens for 12 seconds, checks the source address and shows the last 12 fingerprint digits in uppercase. Compare them on both screens before entering the PIN. A hostile network can send fake announcements. Five PIN attempts, expiration, cancellation, successful redemption or a new connection close the invitation.
 
-After acceptance, the phone sends 480 interleaved stereo frames every 10 ms. Each channel uses a normalized little-endian Float32, left first. One block is 3,840 bytes and the stream is 384,000 bytes/s before overhead. The phone assembles partial reads, converts PCM16 if needed, duplicates mono sources and applies linked gain. See [StudioPcm](../android/src/StudioPcm.java). The capture format reported by Android cannot establish the converter's effective bit depth.
+In uncompressed mode, the phone sends 480 interleaved stereo frames every 10 ms. Each channel uses a normalized little-endian Float32, left first. One block is 3,840 bytes and the stream is 384,000 bytes/s before overhead. The phone assembles partial reads, converts PCM16 if needed, duplicates mono sources and applies linked gain. See [StudioPcm](../android/src/StudioPcm.java). The capture format reported by Android cannot establish the converter's effective bit depth.
 
 The PC reassembles split reads. With all filters disabled and 0 dB gain, valid normalized samples pass unchanged to the local IEEE Float WAV. The virtual USB input converts once to signed integer PCM32. AEC uses 16-bit samples internally. Noise suppression and limiting change the signal. See [USB framing](DRIVER.md#what-runs-locally) and the [DeepFilterNet worker](../experiments/denoise/README.md).
+
+## Optional Opus transport
+
+[OpusOutput](../android/src/OpusOutput.java) uses [libopus](../android/opus/encoder.c) through JNI. [The receiver](../pc/wireless.py) starts its UDP socket only after TLS login, on the selected interface. It prefers UDP 48765, sharing the TLS port number. If another program or Windows reserves that UDP port, Windows selects an available port and the receiver returns it over pinned TLS. Discovery remains separate. Bad tags, stale sequence numbers and other source addresses are ignored.
+
+A packet begins with a big-endian unsigned 64-bit sequence number followed by AES-256-GCM ciphertext and a 16-byte tag. The nonce combines ASCII AMU1 and the sequence number. Each call uses a new random key. The cleartext inside the encryption contains one mode byte and zero, one or two constant-size 160-byte Opus frames at 128 kbit/s. Mode 0 is silence, mode 1 starts a fresh encoder, mode 2 is the second block, and mode 3 continues. Modes 2 and 3 carry the current frame followed by a recovery copy of the previous one. The receiver reconstructs a missing frame before decoding the current one. After two or more losses it clears the queue and restarts without predicting earlier speech.
+
+The phone sends encrypted silence probes every 250 ms until the receiver replies with ASCII A over TLS. Only then can capture begin. During streaming the PC sends a K heartbeat on TLS about once a second. A four-second UDP interruption ends the call. On PC unmute, R followed by 16 fresh bytes over TLS sets new GCM associated data for all subsequent packets. The sender drops the block in flight and resets Opus. A packet from before the mute cannot authenticate with the new binding. No extra TLS settings, certificates or long-lived keys are installed.
 
 ## Privacy and trust boundaries
 

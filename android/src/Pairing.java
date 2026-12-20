@@ -88,12 +88,18 @@ final class Pairing {
     }
 
     SSLSocket connect(Socket socket) throws IOException, GeneralSecurityException {
+        return connect(socket, false);
+    }
+
+    SSLSocket connect(Socket socket, boolean wireless) throws IOException, GeneralSecurityException {
         controlKey = null;
         SSLSocket tls = secure(socket);
-        tls.getOutputStream().write(password);
+        byte[] auth = password.clone();
+        if (wireless) auth[32] = 'U';
+        tls.getOutputStream().write(auth);
         int reply = tls.getInputStream().read();
         // A legacy 'Y' receiver would interpret float bytes as loud PCM16.
-        if (reply != 'F') throw new Rejected(reply == 'B');
+        if (reply != (wireless ? 'U' : 'F')) throw new Rejected(reply == 'B');
         byte[] key = new byte[16];
         new DataInputStream(tls.getInputStream()).readFully(key);
         controlKey = key;

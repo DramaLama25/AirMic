@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.airmic.phone" android:versionCode="1" android:versionName="0.1-studio">
+    package="local.airmic.phone" android:versionCode="2" android:versionName="0.2-studio">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
@@ -24,6 +25,23 @@
             </intent-filter>
         </activity>
         <service android:name="local.airmic.phone.StreamService" android:exported="false"
-            android:foregroundServiceType="microphone" android:stopWithTask="true"/>
+            android:foregroundServiceType="microphone" android:stopWithTask="false"/>
+        <activity android:name="local.airmic.phone.ShortcutActivity" android:exported="false"
+            android:theme="@style/AirMicDialog"
+            android:excludeFromRecents="true" android:noHistory="true" android:taskAffinity=""/>
+        <service android:name="local.airmic.phone.MicTile" android:exported="true"
+            android:icon="@drawable/wave" android:label="AirMic Studio"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <receiver android:name="local.airmic.phone.MicWidget" android:exported="false"
+            android:label="AirMic Studio">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mic_widget"/>
+        </receiver>
     </application>
 </manifest>

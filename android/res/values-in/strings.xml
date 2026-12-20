@@ -91,4 +91,13 @@
     <string name="find_empty">PC tidak ditemukan. Coba cari lagi di kedua perangkat atau pindai kode QR.</string>
     <string name="pin_instruction">Pastikan ID ini sama dengan yang muncul di PC, lalu masukkan PIN 8 digit dari PC.</string>
     <string name="pin_error">Gagal menyandingkan. Periksa ID dan PIN, lalu cari lagi.</string>
+    <string name="mono_input">Input mono</string>
+    <string name="mono_help">Dalam mode mono, kedua kanal menerima suara yang sama. Nonaktifkan untuk menggunakan stereo jika tersedia.</string>
+    <string name="opus_mode">Hemat data Wi-Fi (Opus)</string>
+    <string name="opus_help">Opus mengompresi audio. Biarkan opsi ini nonaktif untuk mengirim audio tanpa kompresi. Matikan mikrofon sebelum mengubah setelan ini.</string>
+    <string name="opus_unavailable">Koneksi Opus gagal. Periksa aplikasi di PC dan firewall, atau nonaktifkan Opus di Setelan mikrofon.</string>
+    <string name="opus_active">Opus · UDP</string>
+    <string name="setup_help">Bantuan koneksi</string>
+    <string name="setup_steps">Di AirMic Studio untuk Windows, pilih jaringan yang digunakan ponsel Anda.\n\nPilih “%1$s” di PC, lalu di ponsel. Pastikan ID di kedua layar sama sebelum memasukkan PIN 8 digit. Anda juga bisa memindai kode QR.\n\nKetuk “%2$s”. Di aplikasi panggilan pada PC, pilih mikrofon yang ditampilkan di AirMic Studio.</string>
+    <string name="discovery_help">PC tidak muncul? Jaringan Wi-Fi tamu dan beberapa VPN bisa menghalangi pencarian perangkat. Pastikan Windows Firewall mengizinkan AirMic Studio menggunakan jaringan pribadi Anda. Coba pindai kode QR atau gunakan tethering USB.</string>
 </resources>

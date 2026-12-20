@@ -42,7 +42,21 @@ $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 If you have no `py` launcher, substitute the full path of a Python 3.12 x64 executable for `py -3.12` when creating the environment.
 
-## 2. Build the Android APK
+## 2. Build the native audio codecs and Android APK
+
+Studio 0.2 uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
+
+~~~powershell
+$ndk = Join-Path $sdk 'ndk\30.0.16248370'
+.\android\opus\build.ps1 -Ndk $ndk
+.\experiments\opus-windows\build.ps1 -WorkDir "$repo\build\opus-windows"
+& $python .\pc\test_opus_codec.py
+if ($LASTEXITCODE) { throw 'Opus codec tests failed' }
+~~~
+
+The Android script builds an encoder for arm64-v8a, armeabi-v7a, x86_64 and x86 under android/deps/opus. It uses 16 KiB ELF alignment. The Windows script builds pc/opus.dll. Both packages retain the upstream notices. No separate codec installation is needed on the phone or PC. For details see [the Windows codec build](experiments/opus-windows/README.md).
+
+### Sign the APK
 
 **Keep the signing directory private.** This example places it alongside the checkout. Use a new private path for your first development build. The [Android script](android/build.ps1) creates `AirMic.p12`, a plaintext `password.txt` and a temporary build directory there. Subsequent builds reuse that key. Keep both files out of version control, public logs and release archives.
 
@@ -83,6 +97,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Audio regression tests failed' }
 & $python .\pc\test_usb_mic.py
 if ($LASTEXITCODE -ne 0) { throw 'USB worker tests failed' }
+& $python .\pc\test_wireless.py
+if ($LASTEXITCODE -ne 0) { throw 'UDP transport tests failed' }
 & $python .\pc\test_endpoint.py
 if ($LASTEXITCODE -ne 0) { throw 'Windows input metadata tests failed' }
 & $python .\pc\test_deep_filter.py
@@ -97,6 +113,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Phone and receiver integration test failed' }
 - The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and 4,800 matching stereo Float32 frames. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765, optional APK transfer on TCP 48766 and opt-in Find PC broadcasts to UDP 48767.
 
 For a manual check, run `& $exe`, install the matching APK and follow the [connection steps](android/README.md). Check the phone and PC meters, mute, screen lock and reconnect. Verify a recording in the target application separately. Automated tests cannot confirm the acoustics, headset routing or Windows driver behavior on a particular device.
+
+## Test the APK’s Opus path on an emulator
+
+Use a running, disposable x86_64 Android emulator (tested on Android 15). The test refuses physical devices. Substitute the emulator serial shown by adb devices. Supply --port if your ADB server uses a different port. This check uses no physical mic, camera, speaker or USB/IP device.
+
+~~~powershell
+& $python -B .\android\test\opus_emulator.py --adb "$sdk\platform-tools\adb.exe" --serial emulator-5554 --jdk $jdk --platform $platform --tools $tools --apk $apk
+if ($LASTEXITCODE) { throw 'Android Opus test failed' }
+~~~
+
+The test loads the signed APK classes and the packaged JNI library in the emulator. It pushes only a temporary harness, the APK and its x86_64 library, then removes the three files. The probe sends synthetic tones to a loopback receiver through the emulator’s host alias. Verify channel order, mute, resume and silence. Test the UI separately by pairing with an isolated receiver, adding the widget and tile, starting, muting, stopping and reconnecting. Confirm closing the shortcut leaves capture active, and dismissing the main task stops it.
 
 ## Checking desktop translations
 

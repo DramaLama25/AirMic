@@ -20,6 +20,10 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 4. Tap **Start microphone** on the phone and allow microphone access. Notifications give you quick access to Mute and Stop. Repeating the same Mute action keeps the mic muted. Commands from an earlier connection expire. Each new session starts unmuted. Speak normally and check that the PC meter moves.
 5. Check **Audio output**. Studio starts in stream-only mode. Choose a route for calls using the table below.
 
+## Wi-Fi compression and quick controls
+
+Studio 0.2 adds a mono preference, an optional lower-data Wi-Fi mode and Android quick controls. The default uncompressed stream preserves the most detail. See [Wi-Fi, mono and shortcuts](STUDIO.md#wi-fi-mono-and-shortcuts-in-studio-02) for setup and tradeoffs. If Opus cannot connect, check local network access for the Windows receiver. UDP normally uses port 48765 and may use a different local port if that one is unavailable. Switch Opus off to return to the TLS stream.
+
 ## Hands-free use and external mics
 
 Studio starts at 0 dB with **Natural**. The live input label reports the channel count and sample format Android gives the app. A mono route feeds both channels.

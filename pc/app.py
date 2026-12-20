@@ -19,7 +19,7 @@ from echo import DEFAULT, Echo
 from i18n import Labels, preference, save_preference
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.1 · Experimental"
+VERSION = "Studio 0.2 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -150,7 +150,7 @@ class App(ui.CTk):
         self.gain = self.slider("gain", -12, 18, 0, 123, 228, 257)
         self.gain_label = self.label(self.filters, "", 388, 226, 13, theme.ACCENT)
         self.gain_label.configure(text="0 dB")
-        self.label(self, "format", 28, 620, 12, theme.SUBTLE, width=338)
+        self.format_label = self.label(self, "format", 28, 620, 12, theme.SUBTLE, width=338)
         self.echo_status = self.label(self, "", 390, 620, 12, theme.SUBTLE, width=470)
         self.apply_language(self.t.selection)
         self.after(200, self.start)
@@ -550,6 +550,11 @@ class App(ui.CTk):
         if bool(noise.get()) != e.controls.noise:
             (noise.select if e.controls.noise else noise.deselect)()
         self.show_backend()
+        encoding = self.t("format")
+        if e.using_opus:
+            encoding = encoding.replace("Float32", "Opus").replace("TLS", "UDP + AES")
+        if self.format_label.cget("text") != encoding:
+            self.format_label.configure(text=encoding)
         self.update_echo()
         now = time.monotonic()
         if self.invite:

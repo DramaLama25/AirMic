@@ -91,4 +91,13 @@
     <string name="find_empty">Aucun PC détecté. Relancez la recherche sur les deux appareils ou scannez le code QR.</string>
     <string name="pin_instruction">Vérifiez que cet identifiant correspond à celui du PC, puis entrez le code PIN à 8 chiffres.</string>
     <string name="pin_error">Échec du jumelage. Vérifiez l’identifiant et le code PIN, puis relancez la recherche.</string>
+    <string name="mono_input">Entrée mono</string>
+    <string name="mono_help">En mono, les deux canaux reçoivent le même son. Désactivez cette option pour utiliser la stéréo si elle est disponible.</string>
+    <string name="opus_mode">Réduire le débit Wi-Fi (Opus)</string>
+    <string name="opus_help">Opus compresse le son. Laissez cette option désactivée pour transmettre le son sans compression. Arrêtez le micro avant de la modifier.</string>
+    <string name="opus_unavailable">La connexion avec Opus a échoué. Vérifiez l’appli sur le PC et le pare-feu, ou désactivez Opus dans les réglages du micro.</string>
+    <string name="opus_active">Opus · UDP</string>
+    <string name="setup_help">Aide à la connexion</string>
+    <string name="setup_steps">Dans AirMic Studio sous Windows, choisissez le réseau auquel votre téléphone est connecté.\n\nSélectionnez « %1$s » sur le PC, puis sur le téléphone. Vérifiez que les identifiants sont identiques avant de saisir le code PIN à 8 chiffres. Vous pouvez aussi scanner le QR code.\n\nAppuyez sur « %2$s ». Dans votre appli d’appel sur le PC, choisissez le micro indiqué par AirMic Studio.</string>
+    <string name="discovery_help">Le PC reste introuvable ? Les réseaux Wi-Fi invités et certains VPN peuvent bloquer la détection. Vérifiez que le pare-feu Windows autorise AirMic Studio sur votre réseau privé. Essayez de scanner le QR code ou d’utiliser le partage de connexion USB.</string>
 </resources>

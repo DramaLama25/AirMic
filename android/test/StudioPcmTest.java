@@ -98,7 +98,7 @@ public final class StudioPcmTest {
     }
 
     private static void negotiation() {
-        Probe probe = new Probe(false, 48000, 0);
+        Probe probe = new Probe(false, 48000, false, 0);
         check(probe.next(0) == Format.STEREO_FLOAT, "Unexpected first attempt.");
         check(probe.observe(5, 960, false) == Result.WAIT, "A pending route was accepted.");
         check(probe.observe(750, 960, false) == Result.RETRY, "Wrong initial route must expire.");
@@ -111,15 +111,42 @@ public final class StudioPcmTest {
         check(probe.observe(8010, 480, false) == Result.STOP && probe.next(8010) == null,
                 "A confirmed route changed silently to another input.");
 
-        Probe live = new Probe(false, 48000, 0);
+        Probe live = new Probe(false, 48000, false, 0);
         live.next(0);
         check(live.observe(1, 960, true) == Result.ACCEPT && live.observe(2, 960, false) == Result.STOP
                 && live.next(2) == null, "Confirmed route loss must stop even during startup.");
-        Probe bt = new Probe(true, 48000, 0);
+        Probe bt = new Probe(true, 48000, false, 0);
         check(bt.next(0) == Format.MONO_FLOAT && bt.observe(7500, 0, false) == Result.RETRY,
                 "An empty Bluetooth input must time out.");
         check(bt.next(7500) == Format.MONO_16 && bt.observe(15000, 0, false) == Result.STOP
                 && bt.next(15000) == null, "Each retry must share the same deadline.");
+    }
+
+    private static void monoCapture() {
+        Probe mono = new Probe(false, 48000, true, 0);
+        check(mono.next(0) == Format.MONO_FLOAT, "Explicit mono must open a single-channel recorder.");
+        check(mono.observe(1500, 480, false) == Result.RETRY, "Wrong mono route was accepted.");
+        check(mono.next(1500) == Format.MONO_16, "Mono PCM16 fallback missing.");
+        check(mono.observe(1510, -1, false) == Result.RETRY && mono.next(1510) == null,
+                "A failed mono request must never silently open stereo.");
+
+        for (Format format : Format.candidates(false, 48000, true)) {
+            check(format.channels == 1 && format.samples == 480, "Unexpected mono block size.");
+            StudioPcm audio = new StudioPcm(format);
+            if (format.floating) audio.samples[479] = 1e-8f;
+            else audio.pcm16[479] = -16384;
+            check(!audio.append(1, true) && audio.append(479, true), "Mono partial reads lost a sample.");
+            audio.encode(true, false, 0);
+            float[] values = decode(audio);
+            check(values[958] == (format.floating ? 1e-8f : -0.5f) && values[958] == values[959],
+                    "The final mono sample should reach both output channels.");
+        }
+        for (boolean selected : new boolean[]{true, false}) {
+            for (Format format : Format.candidates(true, 48000, selected))
+                check(format.channels == 1, "Bluetooth should always request mono.");
+            check(Format.candidates(true, 8000, selected)[0] == Format.SCO_16,
+                    "Legacy Bluetooth must use 8 kHz.");
+        }
     }
 
     private static void setupSilence() throws Exception {
@@ -147,15 +174,12 @@ public final class StudioPcmTest {
     }
 
     public static void main(String[] args) throws Exception {
-        check(Format.candidates(false, 48000)[0] == Format.STEREO_FLOAT, "Unexpected Studio preference.");
-        for (Format format : Format.candidates(true, 48000))
-            check(format.channels == 1, "Bluetooth should request mono.");
-        check(Format.candidates(true, 8000)[0] == Format.SCO_16, "Legacy Bluetooth must use 8 kHz.");
         stereo();
         fallbacks();
         negotiation();
+        monoCapture();
         setupSilence();
         System.out.println("PASS: bounded format retries, confirmed route loss and startup silence.");
-        System.out.println("PASS: stereo wire format, partial reads, mute, route checks and mono fallbacks.");
+        System.out.println("PASS: stereo wire format, partial reads, mute, route checks, explicit mono and mono fallbacks.");
     }
 }

@@ -11,35 +11,53 @@ final class MicSettings {
     static final int[] NAMES = {R.string.hands_free, R.string.natural, R.string.standard};
     static volatile MicSettings active;
     final int mode, db;
-    final boolean automatic;
+    final boolean automatic, mono;
 
-    MicSettings(int mode, boolean automatic, int db) {
+    MicSettings(int mode, boolean automatic, int db, boolean mono) {
         this.mode = mode >= 0 && mode < NAMES.length ? mode : NATURAL;
         this.automatic = automatic;
         this.db = Math.max(0, Math.min(30, db));
+        this.mono = mono;
     }
 
-    static MicSettings preset(int mode) {
-        return mode == HANDS_FREE ? new MicSettings(mode, true, 24)
-                                  : new MicSettings(mode, false, 0);
+    static MicSettings preset(int mode, boolean mono) {
+        return mode == HANDS_FREE ? new MicSettings(mode, true, 24, mono)
+                                  : new MicSettings(mode, false, 0, mono);
+    }
+
+    // Gain changes apply on the next block. Only source and channel changes
+    // require a new AudioRecord and a fresh route check.
+    boolean sameCapture(MicSettings other) {
+        return mode == other.mode && mono == other.mono;
     }
 
     static MicSettings load(Context context) {
         if (active == null) {
             SharedPreferences p = context.getSharedPreferences("mic", Context.MODE_PRIVATE);
-            MicSettings defaults = preset(p.getInt("mode", NATURAL));
+            MicSettings defaults = preset(p.getInt("mode", NATURAL), p.getBoolean("mono", false));
             active = new MicSettings(defaults.mode, p.getBoolean("auto", defaults.automatic),
-                    p.getInt("db", defaults.db));
+                    p.getInt("db", defaults.db), defaults.mono);
         }
         return active;
     }
 
     void save(Context context) {
-        // Publish all three fields together. The audio thread can take a
+        // Publish all fields together. The audio thread can take a
         // consistent snapshot for the next block without waiting on disk I/O.
         active = this;
         context.getSharedPreferences("mic", Context.MODE_PRIVATE).edit()
-                .putInt("mode", mode).putBoolean("auto", automatic).putInt("db", db).apply();
+                .putInt("mode", mode).putBoolean("auto", automatic).putInt("db", db)
+                .putBoolean("mono", mono).apply();
+    }
+
+    // Transport is negotiated once per connection, independent of live gain,
+    // input and channel settings. Existing installs keep uncompressed audio.
+    static boolean wireless(Context c) {
+        return c.getSharedPreferences("mic", Context.MODE_PRIVATE).getBoolean("opus", false);
+    }
+
+    static void setWireless(Context c, boolean enabled) {
+        c.getSharedPreferences("mic", Context.MODE_PRIVATE).edit().putBoolean("opus", enabled).apply();
     }
 
     // Keep the sign next to its value inside right-to-left labels. Addresses
@@ -56,6 +74,8 @@ final class MicSettings {
 
     String summary(Context c) {
         return c.getString(NAMES[mode]) + "   •   " +
-                (automatic ? c.getString(R.string.auto_level) : decibels(c, db, true));
+                (automatic ? c.getString(R.string.auto_level) : decibels(c, db, true))
+                + (mono ? "   •   " + c.getString(R.string.mono_input) : "")
+                + (wireless(c) ? "   •   Opus" : "");
     }
 }

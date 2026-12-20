@@ -91,4 +91,13 @@
     <string name="find_empty">لم نعثر على الكمبيوتر. أعد البحث على الجهازين أو امسح رمز QR.</string>
     <string name="pin_instruction">تأكد من تطابق المعرّف مع ما يظهر على الكمبيوتر، ثم أدخل الرمز المكوّن من 8 أرقام.</string>
     <string name="pin_error">تعذّر الإقران. تحقّق من المعرّف والرمز ثم أعد البحث.</string>
+    <string name="mono_input">إدخال صوت أحادي</string>
+    <string name="mono_help">في الوضع الأحادي تسمع الصوت نفسه في القناتين. أوقف هذا الخيار لاستخدام صوت ستيريو عند توفره.</string>
+    <string name="opus_mode">تقليل استهلاك بيانات Wi-Fi ‏(Opus)</string>
+    <string name="opus_help">يضغط Opus الصوت. اترك هذا الخيار معطّلًا لإرسال الصوت من دون ضغط. أوقف الميكروفون قبل تغيير الإعداد.</string>
+    <string name="opus_unavailable">تعذّر الاتصال باستخدام Opus. تحقّق من التطبيق على الكمبيوتر ومن جدار الحماية، أو أوقف Opus في إعدادات الميكروفون.</string>
+    <string name="opus_active">Opus · UDP</string>
+    <string name="setup_help">المساعدة في الاتصال</string>
+    <string name="setup_steps">في AirMic Studio على Windows، اختر الشبكة التي يتصل بها هاتفك.\n\nاختر «%1$s» على الكمبيوتر أولًا ثم على الهاتف. تأكّد من تطابق المعرّفين قبل إدخال رمز الاقتران المكوّن من 8 أرقام. يمكنك أيضًا مسح رمز QR.\n\nاضغط على «%2$s». في تطبيق المكالمات على الكمبيوتر، اختر الميكروفون الذي يعرضه AirMic Studio.</string>
+    <string name="discovery_help">لم يظهر الكمبيوتر؟ قد تمنع شبكة Wi-Fi المخصّصة للضيوف أو بعض شبكات VPN اكتشاف الأجهزة. تأكّد من أن جدار حماية Windows يسمح لتطبيق AirMic Studio بالاتصال عبر شبكتك الخاصة. جرّب مسح رمز QR أو مشاركة الإنترنت عبر USB.</string>
 </resources>

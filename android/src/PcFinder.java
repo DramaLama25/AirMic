@@ -146,7 +146,7 @@ final class PcFinder {
                         if (!visible()) return;
                         close();
                         if (StreamService.current != null) return;
-                        StreamService.pairing = pair;
+                        StreamService.setPairing(activity, pair);
                         StreamService.message = 0;
                     });
                 } catch (IOException | GeneralSecurityException | RuntimeException error) {

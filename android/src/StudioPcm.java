@@ -28,9 +28,11 @@ final class StudioPcm {
             samples = rate / 100 * channels;
         }
 
-        static Format[] candidates(boolean bluetooth, int rate) {
-            if (bluetooth) return rate == 8000 ? new Format[]{SCO_16}
-                                               : new Format[]{MONO_FLOAT, MONO_16};
+        static Format[] candidates(boolean bluetooth, int rate, boolean mono) {
+            if (bluetooth && rate == 8000) return new Format[]{SCO_16};
+            // Explicit mono requests a one-channel AudioRecord. Never open
+            // stereo and silently pick one side or mix it down in software.
+            if (bluetooth || mono) return new Format[]{MONO_FLOAT, MONO_16};
             return new Format[]{STEREO_FLOAT, STEREO_16, MONO_FLOAT, MONO_16};
         }
     }
@@ -45,8 +47,8 @@ final class StudioPcm {
         private long trialDeadline;
         private boolean confirmed;
 
-        Probe(boolean bluetooth, int rate, long now) {
-            formats = Format.candidates(bluetooth, rate);
+        Probe(boolean bluetooth, int rate, boolean mono, long now) {
+            formats = Format.candidates(bluetooth, rate, mono);
             deadline = now + (bluetooth ? 15000 : 3000);
         }
 
