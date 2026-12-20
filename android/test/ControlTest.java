@@ -11,13 +11,19 @@ public final class ControlTest {
 
     private static void commands() {
         SessionControls session = new SessionControls();
+        int live = session.revision();
+        check(session.canSend(live), "New session started muted.");
         String appMute = session.muteAction();
         String notificationMute = session.muteAction();
         check(session.applyMute(appMute) && session.muted(), "First tap must mute.");
+        int muted = session.revision();
+        check(!session.canSend(live) && !session.canSend(muted), "Mute leaked a capture block.");
         check(!session.applyMute(notificationMute) && session.muted(), "Duplicate tap unmuted the mic.");
 
         String unmute = session.muteAction();
         check(session.applyMute(unmute) && !session.muted(), "Unmute failed.");
+        check(!session.canSend(live) && !session.canSend(muted) && session.canSend(session.revision()),
+                "A block spanning a short mute was accepted.");
         check(!session.applyMute(unmute) && !session.muted(), "Duplicate unmute changed state.");
         check(!session.applyMute(appMute), "First mute was accepted after a full cycle.");
         check(session.applyMute(session.muteAction()), "Fresh mute failed.");

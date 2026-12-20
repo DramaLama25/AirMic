@@ -1,11 +1,14 @@
 r"""Manual Windows integration test. Run only on a PC prepared for USB/IP.
 
-    python pc/test_usb_hardware.py C:\path\to\airmic-usb.exe
+    python pc/test_usb_hardware.py C:\path\to\airmic-usb.exe [--exclusive]
 
 Requires the receiver's Python dependencies and rnnoise.dll beside audio.py.
 Close other AirMic sessions first. The helper temporarily attaches a USB mic.
 Only synthetic tones travel over loopback. Nothing is played or saved. The test
 never requests the default input and never changes Windows privacy or volume.
+Windows can change its default input on device arrival. The two shared clients
+check channel separation and signals below one PCM16 step. Add --exclusive to
+also require a native 48 kHz stereo PCM32 stream and exact sample bytes.
 """
 import argparse
 from array import array
@@ -24,6 +27,11 @@ import subprocess
 import sys
 import threading
 import time
+
+from endpoint import studio_present
+from usb_mic import SILENCE, ready_port
+
+RATE = 48000
 
 
 def require(condition, detail):
@@ -48,7 +56,7 @@ def wait_for_device(sd, present, timeout):
     deadline = time.monotonic() + timeout
     while True:
         matches = endpoints(sd)
-        if not present and not matches:
+        if not present and not matches and not studio_present():
             print("Detached: no AirMic WASAPI endpoint remains.", flush=True)
             return
         if present and matches:
@@ -58,10 +66,12 @@ def wait_for_device(sd, present, timeout):
             outputs = device["max_output_channels"]
             print(f"AirMic WASAPI #{device['index']}: {inputs} in, {outputs} out, "
                   f"default {device['default_samplerate']:g} Hz", flush=True)
-            # PortAudio can advertise a two-channel maximum for a mono
-            # Windows endpoint. Verify the actual mono stream in Client.
-            require(inputs >= 1 and outputs == 0, "Expected capture with no playback")
-            return device
+            require(re.search(r"(?:^|\()(?:\d+- )?AirMic Studio\)?$", device["name"], re.I),
+                    "Refusing an input other than AirMic Studio")
+            # A two-channel maximum alone can't prove independent channels.
+            require(inputs >= 2 and outputs == 0, "Expected stereo capture with no playback")
+            if studio_present():
+                return device
         if time.monotonic() >= deadline:
             raise RuntimeError("AirMic input did not appear" if present else
                                "AirMic still enumerates after helper exit. Check USB/IP attachment.")
@@ -77,10 +87,7 @@ def attach(exe, timeout):
                              bufsize=0, creationflags=subprocess.CREATE_NO_WINDOW)
 
     def read_status():
-        for line in child.stdout:
-            if re.fullmatch(rb"READY [0-9]+", line.strip()):
-                ready.put(int(line.split()[1]))
-        ready.put(None)
+        ready.put(ready_port(child.stdout.readline(64)))
 
     # Keep a stuck native pipe write from stranding the test in the driver.
     # The main thread can still close stdin and wait for normal detachment.
@@ -94,11 +101,11 @@ def attach(exe, timeout):
         except Exception as error:
             failures.put(error)
 
-    def send(block):
+    def send(block, reset=False):
         if not failures.empty():
             raise failures.get()
         try:
-            pending.put(block, timeout=2)
+            pending.put((b"R" if reset else b"F") + block, timeout=2)
         except queue.Full:
             raise RuntimeError("Helper stopped consuming PCM") from None
 
@@ -109,7 +116,7 @@ def attach(exe, timeout):
             port = ready.get(timeout=timeout)
         except queue.Empty:
             raise RuntimeError("Timed out waiting for helper READY") from None
-        require(port is not None, f"Helper exited before READY (status {child.poll()})")
+        require(port is not None, "Expected READY from an AirMic Studio Float32 helper")
         print(f"Attached on port {port}", flush=True)
         writer.start()
         yield send
@@ -142,7 +149,8 @@ def attach(exe, timeout):
 
 @contextmanager
 def phone(receiver):
-    address, port, pin = receiver.pair.split("|")[1:4]
+    prefix, address, port, pin = receiver.pair.split("|")[:4]
+    require(prefix == "AirMic2", "Expected an AirMic Studio receiver")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE  # Authenticate the exact session certificate below.
@@ -152,94 +160,101 @@ def phone(receiver):
             actual = hashlib.sha256(tls.getpeercert(binary_form=True)).hexdigest()
             require(hmac.compare_digest(actual, pin), "Unexpected receiver certificate")
             tls.sendall((receiver.token + "\n").encode("ascii"))
-            require(tls.recv(1) == b"Y", "Receiver rejected the synthetic phone")
+            require(tls.recv(1) == b"F", "Receiver rejected the Float32 synthetic phone")
+            from receiver import read_exact
+            read_exact(tls, 16)  # No remote control requests during hardware testing.
             yield tls
+
+
+def tone(frequencies, amplitude):
+    """Both tones complete an integer number of cycles in one 10 ms block."""
+    return array("f", (amplitude * math.sin(2 * math.pi * hz * i / RATE)
+                       for i in range(RATE // 100) for hz in frequencies)).tobytes()
+
+
+def tone_fraction(values, hz):
+    # Independent 20 ms windows tolerate occasional USB packet timing jumps.
+    size = RATE // 50
+    angles = [2 * math.pi * hz * i / RATE for i in range(size)]
+    cosine = [math.cos(a) for a in angles]
+    sine = [math.sin(a) for a in angles]
+    energy = 0
+    for start in range(0, len(values) - size + 1, size):
+        window = values[start:start + size]
+        energy += math.sumprod(window, cosine) ** 2 + math.sumprod(window, sine) ** 2
+    return 2 * energy / max(1e-30, size * math.sumprod(values, values))
+
+
+def check_stereo(raw, frequencies, reference, exclusive, label):
+    require(len(raw) % 8 == 0 and len(raw) >= RATE * 8 * .4,
+            f"{label}: too few or incomplete stereo frames")
+    samples = ([v / 2**31 for v in array("i", raw)] if exclusive else array("f", raw))
+    require(all(map(math.isfinite, samples)), f"{label}: invalid Float32 samples")
+    if not frequencies:
+        peak = max(map(abs, samples))
+        print(f"{label}: silence peak {peak:.9f}", flush=True)
+        require(peak <= (0 if exclusive else 2 ** -22), f"{label}: unexpected sound")
+        return
+    for i, hz in enumerate(frequencies):
+        values = samples[i::2]
+        rms = math.sqrt(math.sumprod(values, values) / len(values))
+        wanted = tone_fraction(values, hz)
+        other = tone_fraction(values, frequencies[1 - i])
+        print(f"{label} {'LR'[i]}: RMS {rms:.9f}, {hz} Hz {wanted:.1%}, bleed {other:.2%}",
+              flush=True)
+        require(0 < rms < .8 and wanted > .70 and other < .01,
+                f"{label}: missing, distorted or mixed {hz} Hz tone")
+    # Shared audio can be scaled by the system mixer. With exclusive native
+    # access we also expect a complete processed 10 ms block, byte-for-byte.
+    if exclusive:
+        pcm = array("i", (math.trunc(v * 2**31 + math.copysign(.5, v))
+                          for v in array("f", reference)))
+        require(pcm.tobytes() in raw, f"{label}: PCM32 sample bits changed in exclusive mode")
 
 
 class Client:
     """Keep only a short in-memory window of this explicitly selected input."""
 
-    def __init__(self, sd, device, stack, number):
+    def __init__(self, sd, device, stack, number, exclusive=False):
         index = device["index"]
         require(isinstance(index, int) and index >= 0, "Refusing an implicit input device")
-        self.name = f"client {number}"
-        self.frames = deque(maxlen=256)
+        self.name = f"{'exclusive' if exclusive else 'shared'} client {number}"
+        self.exclusive = exclusive
+        self.frames = deque(maxlen=1024)
         self.warnings = 0
-        failures = []
-        # Shared mode normally uses float32. Some Windows drivers accept only
-        # their mix rate or one sample format. Do not retry on a different mic.
-        for rate in dict.fromkeys((48000, round(device["default_samplerate"]))):
-            if not 8000 <= rate <= 192000:
-                continue
-            for dtype, code, scale in (("float32", "f", 1), ("int16", "h", 32768),
-                                        ("int32", "i", 2147483648)):
-                stream = None
-                try:
-                    stream = sd.RawInputStream(device=index, samplerate=rate, channels=1,
-                                               dtype=dtype, callback=self.collect,
-                                               extra_settings=sd.WasapiSettings(exclusive=False))
-                    stream.start()
-                except (sd.PortAudioError, ValueError) as error:
-                    if stream is not None:
-                        stream.close()
-                    failures.append(f"{rate} Hz/{dtype}: {error}")
-                    continue
-                stack.callback(stream.close)
-                self.rate, self.code, self.scale = rate, code, scale
-                print(f"{self.name}: shared {rate} Hz {dtype}", flush=True)
-                return
-        raise RuntimeError(f"{self.name}: no usable shared format. Check desktop mic permissions "
-                           "and the endpoint format.\n" + "\n".join(failures))
+        # Require native PCM32 on USB and Float32 on the Windows shared path.
+        dtype = "int32" if exclusive else "float32"
+        settings = sd.WasapiSettings(exclusive=exclusive, explicit_sample_format=True)
+        stream = sd.RawInputStream(device=index, samplerate=RATE, channels=2, dtype=dtype,
+                                   callback=self.collect, extra_settings=settings)
+        stack.callback(stream.close)
+        stream.start()
+        print(f"{self.name}: 48000 Hz stereo {dtype}", flush=True)
 
     def collect(self, data, count, timing, status):
         if status:
             self.warnings += 1
         self.frames.append(bytes(data))
 
-    def check(self, phase, frequency):
-        samples = array(self.code, b"".join(tuple(self.frames)))
-        require(len(samples) >= self.rate * .4, f"{phase}: {self.name} received too few samples")
-        values = [v / self.scale for v in samples]
-        peak = max(map(abs, values))
-        rms = math.sqrt(sum(x * x for x in values) / len(values))
-        detail = f"{phase}, {self.name}: RMS {rms:.6f}, peak {peak:.6f}, warnings {self.warnings}"
-        if not frequency:
-            print(detail, flush=True)
-            # The receiver must send exact zeros. Allow two PCM16 steps of
-            # quantization noise from the Windows shared-mode format conversion.
-            require(peak <= 2 / 32768, f"{phase}: unexpected signal during silence")
-            return
-
-        # Measure energy at the expected frequency in independent 20 ms windows.
-        # Both tones complete an integer number of cycles in each window. A
-        # phase jump at a USB packet boundary cannot cancel the whole recording.
-        size = round(self.rate * .02)
-        angles = [2 * math.pi * frequency * i / self.rate for i in range(size)]
-        cosine = [math.cos(a) for a in angles]
-        sine = [math.sin(a) for a in angles]
-        energy = 0
-        for start in range(0, len(values) - size + 1, size):
-            window = values[start:start + size]
-            energy += math.sumprod(window, cosine) ** 2 + math.sumprod(window, sine) ** 2
-        fraction = 2 * energy / max(1e-20, size * len(values) * rms * rms)
-        print(f"{detail}, {frequency} Hz energy {fraction:.1%}", flush=True)
-        require(.005 < rms < .8 and fraction > .70, f"{phase}: missing or distorted {frequency} Hz tone")
+    def check(self, phase, frequencies, reference):
+        label = f"{phase}, {self.name}, warnings {self.warnings}"
+        check_stereo(b"".join(tuple(self.frames)), frequencies, reference, self.exclusive, label)
 
 
 def exercise(receiver, send, clients):
     frames = queue.Queue(maxsize=12)
     receiver.listeners.add(frames)
-    # A speech denoiser may suppress pure test tones. Use a known gain change
-    # to prove the pipe receives the processed signal, not the sender's bytes.
-    receiver.controls.noise = receiver.controls.rumble = False
+    # Disable speech filters and use known gain to verify post-filter samples.
+    receiver.controls.noise = receiver.controls.rumble = receiver.controls.gate = False
     receiver.controls.gain = -6
-    silence = bytes(960)
+    stereo = (1000, 1500)
 
-    def phase(name, sender, hz, muted=False):
+    def phase(name, sender, frequencies=(), muted=False, amplitude=.35):
         receiver.set_muted(muted)
-        packet = array("h", (round(12000 * math.sin(2 * math.pi * hz * i / 48000))
-                             for i in range(480))).tobytes()
-        expected = 0 if muted or sender is None else hz
+        packet = tone(frequencies, amplitude) if frequencies else SILENCE
+        expected = () if muted or sender is None else frequencies
+        reference = (array("f", (x * 10 ** (-6 / 20) for x in array("f", packet))).tobytes()
+                     if expected else SILENCE)
         deadline = time.monotonic()
         for block in range(145):
             if block == 70:  # Flush startup, mute transitions and WASAPI buffering.
@@ -252,31 +267,28 @@ def exercise(receiver, send, clients):
                     processed = frames.get(timeout=2)
                 except queue.Empty:
                     raise RuntimeError(f"{name}: no listener data") from None
-                if expected:
-                    require(processed != silence and processed != packet, "Receiver gain not applied")
-                else:
-                    require(processed == silence, "Receiver did not send exact digital silence")
+                require(processed == reference, f"{name}: incorrect gain, precision or mute")
             else:
                 require(receiver.peer is None and frames.empty(), "Phone still producing audio")
-                processed = silence
-            require(len(processed) == len(silence), "Expected a 10 ms block of mono PCM16")
-            send(processed)
+                processed = SILENCE
+            require(len(processed) == 3840, "Expected 10 ms of stereo Float32")
+            send(processed, reset=muted or sender is None)
             deadline += .010
             time.sleep(max(0, deadline - time.monotonic()))
         for client in clients:
-            client.check(name, expected)
+            client.check(name, expected, reference)
 
     try:
         with phone(receiver) as sender:
-            phase("tone", sender, 1000)
-            phase("PC mute", sender, 1000, muted=True)
-            phase("resume", sender, 1500)
-            phase("digital silence", sender, 0)
-            phase("second tone", sender, 1000)
+            phase("stereo", sender, stereo)
+            phase("PC mute", sender, stereo, muted=True)
+            phase("resume with swapped tones", sender, stereo[::-1])
+            phase("digital silence", sender)
+            phase("below one PCM16 step", sender, stereo, amplitude=2 ** -17)
         until = time.monotonic() + 2
         while receiver.peer is not None and time.monotonic() < until:
             time.sleep(.01)
-        phase("phone disconnected", None, 0)
+        phase("phone disconnected", None)
     finally:
         receiver.listeners.discard(frames)
 
@@ -285,6 +297,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("helper", type=Path, help="Trusted local airmic-usb.exe")
     parser.add_argument("--timeout", type=int, default=35, help="Seconds per attach or detach step")
+    parser.add_argument("--exclusive", action="store_true", help="Also test native PCM32 capture")
     args = parser.parse_args()
     exe = args.helper.resolve()
     if sys.platform != "win32" or not exe.is_file() or exe.suffix.lower() != ".exe" or args.timeout < 1:
@@ -299,16 +312,16 @@ def main():
         with attach(exe, args.timeout) as send:
             device = wait_for_device(sd, True, args.timeout)
             with ExitStack() as stack:
-                clients = [Client(sd, device, stack, 1)]
-                try:
-                    clients.append(Client(sd, device, stack, 2))
-                except RuntimeError as error:
-                    print(f"SKIP simultaneous client: {error}", flush=True)
+                clients = [Client(sd, device, stack, i) for i in (1, 2)]
                 exercise(receiver, send, clients)
+            if args.exclusive:
+                with ExitStack() as stack:
+                    exercise(receiver, send, [Client(sd, device, stack, 1, exclusive=True)])
     finally:
         receiver.close()
         wait_for_device(sd, False, args.timeout)
-    print(f"PASS: synthetic phone through USB/IP to {len(clients)} shared WASAPI client(s).")
+    print("PASS: stereo USB capture on two Float32 shared WASAPI clients"
+          + (" and one PCM32 exclusive client." if args.exclusive else "."))
 
 
 if __name__ == "__main__":

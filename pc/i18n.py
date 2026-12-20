@@ -33,7 +33,7 @@ def windows_language():
 
 def preference_file():
     folder = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    return folder / "AirMic" / "language.txt"
+    return folder / "AirMic Studio" / "language.txt"
 
 
 def preference():

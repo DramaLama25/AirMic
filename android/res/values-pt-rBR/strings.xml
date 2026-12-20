@@ -4,12 +4,12 @@
     <string name="connecting">Conectando…</string>
     <string name="muted">Silenciado</string>
     <string name="live">Microfone ativo</string>
-    <string name="pair_help">Conecte o celular à mesma rede Wi-Fi do PC. Abra o AirMic no Windows e leia o código QR de pareamento.</string>
+    <string name="pair_help">Use a mesma rede Wi-Fi ou compartilhe a internet por USB. Abra o AirMic Studio no Windows e procure o PC ou leia o código QR de pareamento.</string>
     <string name="ready_help">Confira as configurações e ative o microfone para transmitir o áudio.</string>
     <string name="connecting_help">Verificando o PC antes de ativar o microfone.</string>
     <string name="muted_help">O áudio está silenciado. Toque em Reativar para continuar.</string>
     <string name="live_help">Ajuste o microfone abaixo. A transmissão continua mesmo com a tela bloqueada.</string>
-    <string name="local_wifi">Wi-Fi local</string>
+    <string name="local_wifi">Rede local</string>
     <string name="pc_address">PC / %1$s</string>
     <string name="start_mic">Ativar microfone</string>
     <string name="scan">Ler QR de pareamento</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">Permita o acesso ao microfone para transmitir áudio.</string>
     <string name="scan_frame">Enquadre o código inteiro.</string>
     <string name="camera_unavailable">Câmera indisponível. Feche os outros apps que usam a câmera e tente de novo.</string>
-    <string name="wrong_qr">Use o QR de pareamento do AirMic no Windows.</string>
+    <string name="wrong_qr">Use o QR de pareamento do AirMic Studio no Windows.</string>
     <string name="phone_mic">Microfone do celular</string>
     <string name="system_mic">Padrão do Android</string>
     <string name="bt_headset">Fone Bluetooth</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">Conectando ao PC</string>
     <string name="notification_muted">Microfone silenciado</string>
     <string name="notification_channel">Microfone</string>
-    <string name="start_error">Mantenha o AirMic aberto e permita o acesso ao microfone antes de começar.</string>
+    <string name="start_error">Mantenha o AirMic Studio aberto e permita o acesso ao microfone antes de começar.</string>
     <string name="stalled">A conexão parou de responder. Verifique o Wi-Fi e reconecte.</string>
     <string name="lost">A conexão caiu. Verifique o Wi-Fi e reconecte.</string>
     <string name="verify_error">Não foi possível verificar o PC. Leia de novo o QR de pareamento atual.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">Microfone do fone</string>
     <string name="fallback_input">%1$s (alternativa)</string>
     <string name="wide">Captação ampla</string>
+    <string name="app_stereo">Entrada do app · Estéreo · %1$s</string>
+    <string name="app_mono">Entrada do app · Mono nos dois canais · %1$s</string>
+    <string name="find_pc">Procurar PC</string>
+    <string name="usb_setup">Configurar USB</string>
+    <string name="usb_help">Conecte o celular ao PC com um cabo USB de dados. Nas configurações do Android, ative o compartilhamento de internet por USB. O PC pode consumir seus dados móveis. No AirMic Studio para Windows, selecione a rede USB e pareie o celular.</string>
+    <string name="open_settings">Abrir configurações</string>
+    <string name="keep_screen">Manter a tela ligada durante a transmissão</string>
+    <string name="pc_noise">Redução de ruído no PC</string>
+    <string name="checking_noise">Verificando a redução de ruído no PC…</string>
+    <string name="noise_unavailable">Não foi possível confirmar a configuração de redução de ruído do PC. Reabra as configurações do microfone para tentar de novo.</string>
+    <string name="find_instruction">No AirMic Studio para Windows, clique em “Procurar PC” e escolha o mesmo identificador abaixo.</string>
+    <string name="find_empty">Nenhum PC encontrado. Repita a busca nos dois aparelhos ou leia o QR code.</string>
+    <string name="pin_instruction">Confira se o identificador é o mesmo do PC e digite o PIN de 8 dígitos.</string>
+    <string name="pin_error">Não foi possível parear. Confira o identificador e o PIN e tente de novo.</string>
 </resources>

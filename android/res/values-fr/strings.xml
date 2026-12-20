@@ -4,12 +4,12 @@
     <string name="connecting">Connexion…</string>
     <string name="muted">Micro coupé</string>
     <string name="live">Micro actif</string>
-    <string name="pair_help">Connectez le téléphone au même réseau Wi-Fi que votre PC. Ouvrez AirMic sous Windows et scannez le code QR d’association.</string>
+    <string name="pair_help">Utilisez le même réseau Wi-Fi ou le partage de connexion USB. Ouvrez AirMic Studio sous Windows, puis recherchez le PC ou scannez son QR code d’association.</string>
     <string name="ready_help">Vérifiez les réglages, puis activez le micro pour transmettre le son.</string>
     <string name="connecting_help">Vérification du PC avant l’activation du micro.</string>
     <string name="muted_help">Aucun son n’est transmis. Appuyez sur Réactiver pour reprendre.</string>
     <string name="live_help">Réglez le micro ci-dessous. La transmission continue quand vous verrouillez le téléphone.</string>
-    <string name="local_wifi">Wi-Fi local</string>
+    <string name="local_wifi">Réseau local</string>
     <string name="pc_address">PC / %1$s</string>
     <string name="start_mic">Activer le micro</string>
     <string name="scan">Scanner le QR d’association</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">Autorisez l’accès au micro pour transmettre le son.</string>
     <string name="scan_frame">Placez tout le code dans le cadre.</string>
     <string name="camera_unavailable">Caméra indisponible. Fermez les autres applications qui utilisent la caméra et réessayez.</string>
-    <string name="wrong_qr">Utilisez le QR d’association d’AirMic sous Windows.</string>
+    <string name="wrong_qr">Utilisez le QR d’association d’AirMic Studio sous Windows.</string>
     <string name="phone_mic">Micro du téléphone</string>
     <string name="system_mic">Par défaut sur Android</string>
     <string name="bt_headset">Casque Bluetooth</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">Connexion au PC</string>
     <string name="notification_muted">Micro coupé</string>
     <string name="notification_channel">Microphone</string>
-    <string name="start_error">Gardez AirMic ouvert et autorisez l’accès au micro avant de commencer.</string>
+    <string name="start_error">Gardez AirMic Studio ouvert et autorisez l’accès au micro avant de commencer.</string>
     <string name="stalled">La connexion ne répond plus. Vérifiez le Wi-Fi et reconnectez-vous.</string>
     <string name="lost">Connexion perdue. Vérifiez le Wi-Fi et reconnectez-vous.</string>
     <string name="verify_error">Échec de la vérification du PC. Scannez à nouveau le QR d’association actuel.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">Micro du casque</string>
     <string name="fallback_input">%1$s (solution de repli)</string>
     <string name="wide">Captation large</string>
+    <string name="app_stereo">Entrée de l’appli · Stéréo · %1$s</string>
+    <string name="app_mono">Entrée de l’appli · Mono sur les deux canaux · %1$s</string>
+    <string name="find_pc">Chercher le PC</string>
+    <string name="usb_setup">Configurer la connexion USB</string>
+    <string name="usb_help">Reliez le téléphone au PC avec un câble USB de données. Activez le partage de connexion USB dans les paramètres Android. Le PC risque de consommer vos données mobiles. Dans AirMic Studio sous Windows, sélectionnez le réseau USB puis associez le téléphone.</string>
+    <string name="open_settings">Ouvrir les paramètres</string>
+    <string name="keep_screen">Garder l’écran allumé pendant la diffusion</string>
+    <string name="pc_noise">Réduction du bruit sur le PC</string>
+    <string name="checking_noise">Vérification de la réduction du bruit sur le PC…</string>
+    <string name="noise_unavailable">Impossible de confirmer le réglage de réduction du bruit sur le PC. Rouvrez les réglages du micro pour réessayer.</string>
+    <string name="find_instruction">Dans AirMic Studio sous Windows, cliquez sur « Chercher le PC », puis choisissez le même identifiant ci-dessous.</string>
+    <string name="find_empty">Aucun PC détecté. Relancez la recherche sur les deux appareils ou scannez le code QR.</string>
+    <string name="pin_instruction">Vérifiez que cet identifiant correspond à celui du PC, puis entrez le code PIN à 8 chiffres.</string>
+    <string name="pin_error">Échec du jumelage. Vérifiez l’identifiant et le code PIN, puis relancez la recherche.</string>
 </resources>

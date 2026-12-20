@@ -1,4 +1,6 @@
-# Build and test AirMic
+# Build and test AirMic Studio
+
+This branch builds a matching Android and Windows pair. Studio uses a separate Android package. Sections 1–4 produce a receiver with a local stream and RNNoise. For the private USB input and DeepFilterNet3, complete the additional section below.
 
 The Windows receiver embeds the Android APK for **Get Android app** and **Save APK**. Build Android first, then package the receiver. To install existing binaries, start with the [README](README.md).
 
@@ -81,6 +83,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Windows tests failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Audio regression tests failed' }
 & $python .\pc\test_usb_mic.py
 if ($LASTEXITCODE -ne 0) { throw 'USB worker tests failed' }
+& $python .\pc\test_endpoint.py
+if ($LASTEXITCODE -ne 0) { throw 'Windows input metadata tests failed' }
+& $python .\pc\test_deep_filter.py
+if ($LASTEXITCODE -ne 0) { throw 'Noise reduction checks failed' }
 & $python .\android\test\pc_test.py $jdk
 if ($LASTEXITCODE -ne 0) { throw 'Phone and receiver integration test failed' }
 ~~~
@@ -88,7 +94,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Phone and receiver integration test failed' }
 - Android host tests exercise QR rotation, address checks, TLS certificate pinning, authentication, gain, limiting, sample conversion, duplicate or delayed notification commands and the choice between identically named microphones. They use the downloaded ZXing JAR and generate a disposable test certificate under `airmic-private\test-*` in the checkout. Exclude this directory from releases.
 - Desktop language tests check all 11 menu entries, Windows locale matching, message placeholders and saved preferences. They use a temporary settings folder.
 - Receiver tests cover filters, virtual cable selection, buffering, mute, authentication, reconnects and local WAV and APK delivery. Regression checks simulate split audio blocks during mute, incomplete buffers across reconnects, similar speaker names, delayed APK timers and USB helper failures. The USB worker tests use a fake helper and leave Windows devices alone. Expect `OK` from the Python test runner.
-- The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and ten matching PCM blocks. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765 and 48766.
+- The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and 4,800 matching stereo Float32 frames. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765, optional APK transfer on TCP 48766 and opt-in Find PC broadcasts to UDP 48767.
 
 For a manual check, run `& $exe`, install the matching APK and follow the [connection steps](android/README.md). Check the phone and PC meters, mute, screen lock and reconnect. Verify a recording in the target application separately. Automated tests cannot confirm the acoustics, headset routing or Windows driver behavior on a particular device.
 
@@ -96,22 +102,35 @@ For a manual check, run `& $exe`, install the matching APK and follow the [conne
 
 PyInstaller bundles [the translation table](pc/translations.py) and [language selection code](pc/i18n.py) through ordinary Python imports. Edit the UTF-8 table in the column order shown at the top and preserve the named placeholders. Run `& $python .\pc\test_languages.py` after edits. Rebuild the EXE to include the changes.
 
-While connected, try several languages in the top menu. Check the pairing instructions, active timer, output and speaker selection, mute state and gain. Verify that changing language leaves the session running. Check Arabic and Urdu reading order, Bengali and Hindi character shaping, Chinese glyphs and long labels at different Windows display scales. Restart AirMic to confirm your choice persists. **Auto (Windows)** clears `%LOCALAPPDATA%\AirMic\language.txt` and follows the Windows display language with English as the fallback. Windows supplies its own device names and system dialogs.
+While connected, try several languages in the top menu. Check the pairing instructions, active timer, output and speaker selection, mute state and gain. Verify that changing language leaves the session running. Check Arabic and Urdu reading order, Bengali and Hindi character shaping, Chinese glyphs and long labels at different Windows display scales. Restart AirMic to confirm your choice persists. **Auto (Windows)** clears `%LOCALAPPDATA%\AirMic Studio\language.txt` and follows the Windows display language with English as the fallback. Windows supplies its own device names and system dialogs.
 
 ## Desktop packaging and appearance
 
 The [local PyInstaller hooks](pc/hooks/) select standard Windows x64 PortAudio and the Windows WebRTC audio processor. The packaged app ignores the optional ASIO flag in its own process. Test light and dark application settings while connected on both systems. Check QR contrast, input menus, sliders, echo and mute. Confirm changing appearance preserves the active stream.
 
-## Optional USB microphone experiment
+## Private Studio build with both helpers
 
-The standard build omits the private USB helper. See [the Windows hardware test](docs/DRIVER.md) for the Rust build, optional `-UsbHelper` argument, local driver setup, limitations and rollback. Run `& $python .\pc\test_usb_mic.py` for the worker tests without a driver. The separate `test_usb_hardware.py` requires explicit invocation and temporarily creates a recording device. The helper uses a shared private-test VID/PID. Do not publish a bundled test EXE. Check the [USB release steps](docs/DRIVER.md#before-publishing-the-usb-build) before preparing downloads.
+Use a recent stable Rust x64 MSVC toolchain, Visual C++ build tools and Windows SDK. Start in the repository root with the variables from sections 1–4. Keep Cargo's environment and cache consistent through the notice generation step. Stop if a command fails. The build downloads locked Rust dependencies and the [pinned model](experiments/denoise/README.md).
 
-## Installation site
+~~~powershell
+$env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE=local"
+$env:CARGO_TARGET_DIR = "$repo\build\studio"
+$usb = 'experiments/usb-mic/Cargo.toml'
+$df = 'experiments/denoise/Cargo.toml'
+foreach ($manifest in $usb, $df) {
+    cargo build --release --locked --manifest-path $manifest
+    if ($LASTEXITCODE) { throw 'Rust build failed' }
+    cargo test --release --locked --offline --manifest-path $manifest
+    if ($LASTEXITCODE) { throw 'Rust tests failed' }
+}
+$helper = "$env:CARGO_TARGET_DIR\release\airmic-usb.exe"
+$denoise = "$env:CARGO_TARGET_DIR\release\airmic-denoise.exe"
+& $python -B experiments/denoise/notices.py "$repo\pc\licenses\DeepFilterNet.txt"
+if ($LASTEXITCODE) { throw 'Notice generation failed' }
+& $python -B pc/test_deep_filter.py --helper $denoise
+if ($LASTEXITCODE) { throw 'Real model test failed' }
+.\pc\build.ps1 -Python $python -Apk $apk -UsbHelper $helper -DenoiseHelper $denoise
+Get-FileHash -Algorithm SHA256 -LiteralPath $apk, $exe
+~~~
 
-Edit the Markdown guides in [docs/install](docs/install/) and the templates in [site](site/). From the root, run `python -B site/build.py` and commit the regenerated pages, sitemap and index. Use `python -B site/build.py --offline ../AirMic-guide.html` to also create the single-file guide. The generator supports headings, paragraphs, numbered steps, bold labels, inline code and HTTPS links. Serve `docs` as a static site or run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` for a local preview. The repository publishes the main branch's docs folder via GitHub Pages. Forks must adjust the repository and canonical site URLs in the generator. Update the social preview image when the product branding changes.
-
-## Before distributing a build
-
-Use a protected release key and keep a recoverable backup for future Android updates. Check its certificate fingerprint against your prior release. The Windows build script produces an unsigned EXE. Rebuild the receiver after changing the APK, then compare the SHA-256 of **Save APK** with `$apk`. Generate public checksums from the final binaries after any signing step. A file hash by itself does not identify the publisher.
-
-Package only intended artifacts. Inspect bundled metadata, including wheel RECORD files, for absolute paths and account names. A global Python bytecode cache can record paths outside the environment. Do not upload the working tree, private key directory, virtual environment or test certificates as a release. Retain the [project license](LICENSE), [Android notices](android/NOTICES.txt) and [Windows dependency notices](pc/licenses/). The USB/IP client is installed separately.
+Name the private copies **AirMic-Studio.exe** and **AirMic-Studio.apk**. The APK embedded as `AirMic.apk` is the same Studio package. Omit `-UsbHelper` for a driver-free build. Omit `-DenoiseHelper` to use RNNoise alone. Check the [driver prerequisites](docs/DRIVER.md#reproduce-the-private-test) before using the optional hardware test. Never redistribute binaries with the shared test USB ID. The Windows EXE is unsigned.

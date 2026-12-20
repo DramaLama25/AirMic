@@ -11,6 +11,7 @@ import customtkinter as ui
 import qrcode
 from PIL import Image
 
+import deep_filter
 import theme
 import usb_mic
 from audio import outputs, cable, device_snapshot, preferred_output
@@ -18,7 +19,7 @@ from echo import DEFAULT, Echo
 from i18n import Labels, preference, save_preference
 from receiver import Receiver, networks
 
-VERSION = "1.4-dev"
+VERSION = "Studio 0.1 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -66,13 +67,14 @@ class App(ui.CTk):
         self.usb_state = None
         self.usb_available = usb_mic.available()
         self.sharing = False
+        self.invite = None
         self.last_peak = 0
         self.current = NONE
         self.protocol("WM_DELETE_WINDOW", self.exit_app)
 
         logo = ui.CTkImage(Image.open(HOME / "logo.png"), size=(42,42))
         ui.CTkLabel(self, text="", image=logo).place(x=26, y=22)
-        ui.CTkLabel(self, text="AirMic", font=("Segoe UI", 27, "bold"),
+        ui.CTkLabel(self, text="AirMic Studio", font=("Segoe UI", 19, "bold"),
                     text_color=theme.TEXT).place(x=80, y=20)
         self.label(self, "receiver", 82, 51, 10, theme.SUBTLE, True, width=128)
         self.language = menu(self, self.t.menu_entries(), self.t.current_entry(),
@@ -87,12 +89,15 @@ class App(ui.CTk):
         self.tips = self.label(pair, "", 24, 51, 13, theme.SUBTLE, width=294, wraplength=294)
         self.picture = ui.CTkLabel(pair, text="", width=236, height=236, fg_color="white")
         self.picture.place(x=53, y=120)
+        self.pin = ui.CTkLabel(pair, text="", width=286, height=236, corner_radius=14,
+                               fg_color=theme.FIELD, text_color=theme.TEXT,
+                               font=("Consolas", 24, "bold"))
         offline = self.t("offline")
         self.network = menu(pair, self.addresses or [offline], next(iter(self.addresses), offline),
                             23, 378, 296, self.connect)
         self.share = self.button(pair, "", 23, 432, 169, self.toggle_share, True)
         self.button(pair, "save", 200, 432, 119, self.save_apk)
-        self.hint = self.label(pair, "", 24, 483, 13, theme.SUBTLE, width=294)
+        self.hint = self.button(pair, "", 23, 478, 296, self.toggle_discovery)
 
         route = ui.CTkFrame(self, width=477, height=242, fg_color=theme.PANEL, corner_radius=19)
         route.place(x=385, y=87)
@@ -103,14 +108,15 @@ class App(ui.CTk):
                                        fg_color=theme.FIELD, progress_color=theme.ACCENT)
         self.level.set(0)
         self.level.place(x=24, y=60)
-        self.auto_select = not use_usb
+        # Studio starts as a local stream until the user selects an output.
+        self.auto_select = False
         self.snapshot = device_snapshot()
         self.devices = {NONE: None}
         try:
             self.devices.update(outputs())
         except Exception as exc:
             messagebox.showwarning(self.t("playback_failed"), str(exc))
-        self.current = USB if use_usb else preferred_output(self.devices, None, True) or NONE
+        self.current = USB if use_usb else NONE
         self.output = menu(route, self.output_names(), self.output_name(self.current),
                            23, 86, 331, self.choose_device)
         self.button(route, "refresh", 363, 86, 91, self.rescan_devices)
@@ -130,9 +136,9 @@ class App(ui.CTk):
             switch.place(x=23,y=y)
             self.words.append((switch, attr, 14, False))
             self.switches[attr] = switch
-            if attr in ("noise", "rumble"):
-                switch.select()
-        self.label(self.filters, "noise_help", 240, 50, 13, theme.SUBTLE, width=214)
+        backends = ["DeepFilterNet", "RNNoise"] if deep_filter.available() else ["RNNoise"]
+        self.denoiser = backends[0]
+        self.backend = menu(self.filters, backends, self.denoiser, 232, 42, 222, self.change_backend)
         self.label(self.filters, "rumble_help", 240, 88, 13, theme.SUBTLE, width=214)
         self.speakers = menu(self.filters, self.speaker_names(), self.t("default"), 232, 120, 222,
                              self.change_speaker)
@@ -220,8 +226,12 @@ class App(ui.CTk):
         self.pair_title.configure(text=t("install" if self.sharing else "pair"))
         self.tips.configure(text=t("install_help" if self.sharing else "pair_help"))
         self.share.configure(text=t("back" if self.sharing else "get"))
-        if not self.sharing:
-            self.hint.configure(text=t("code_hint"))
+        self.hint.configure(state="disabled" if self.sharing else "normal")
+        if self.invite:
+            self.pair_title.configure(text=t("find_pc"))
+            self.tips.configure(text=t("find_help"))
+        elif not self.sharing:
+            self.hint.configure(text=t("find_pc"))
 
     def start(self):
         if not self.addresses:
@@ -239,7 +249,26 @@ class App(ui.CTk):
         else:
             os.startfile("ms-settings:sound")
 
+    def refresh_networks(self):
+        # Tethering often appears after Studio starts. Refresh choices without
+        # rebinding TCP or replacing the current QR under an active caller.
+        try:
+            available = networks()
+        except OSError:
+            return
+        if available != self.addresses:
+            selected = self.network.get()
+            self.addresses = available
+            self.network.configure(values=list(available) or [self.t("offline")])
+            self.network.set(selected if selected in available else self.t("offline"))
+
     def watch_devices(self):
+        self.refresh_networks()
+        if (self.engine and self.current not in (NONE, USB)
+                and not self.engine.playback.active):
+            self.select_device(NONE)
+            self.output.set(self.t("none"))
+            messagebox.showwarning("AirMic Studio", self.t("playback_failed"))
         snapshot = device_snapshot()
         if snapshot is not None and snapshot != self.snapshot:
             self.snapshot = snapshot
@@ -257,6 +286,7 @@ class App(ui.CTk):
         self.select_device(choices.get(name, name))
 
     def rescan_devices(self):
+        self.refresh_networks()
         if not self.engine:
             return
         self.stop_echo()
@@ -275,6 +305,8 @@ class App(ui.CTk):
         self.select_device(name)
 
     def connect(self, name):
+        if name not in self.addresses:
+            return
         muted = bool(self.engine and self.engine.controls.muted)
         if self.engine:
             self.stop_usb()
@@ -287,6 +319,7 @@ class App(ui.CTk):
             messagebox.showerror("AirMic", f"{self.t('listen_failed')}\n\n{exc}")
             self.exit_app()
             return
+        self.change_backend(self.denoiser)
         for key in self.switches:
             self.toggle_filter(key)
         self.engine.controls.gain = self.gain.get()
@@ -308,6 +341,22 @@ class App(ui.CTk):
         slider.set(value)
         slider.place(x=x, y=y)
         return slider
+
+    def change_backend(self, value):
+        self.denoiser = value
+        if self.engine:
+            self.engine.controls.deep_filter = value == "DeepFilterNet"
+
+    def show_backend(self):
+        controls = self.engine.controls
+        label = self.denoiser
+        if controls.noise and controls.deep_filter and self.engine.peer:
+            if controls.deep_filter_error:
+                label = "DeepFilterNet ! → RNNoise"
+            elif not controls.deep_filter_ready:
+                label = "DeepFilterNet… / RNNoise"
+        if self.backend.get() != label:
+            self.backend.set(label)
 
     def toggle_filter(self, key):
         enabled = bool(self.switches[key].get())
@@ -369,9 +418,26 @@ class App(ui.CTk):
 
     def show_pair(self):
         self.sharing = False
+        self.invite = None
+        self.engine.cancel_discovery()
+        self.pin.place_forget()
         self.engine.stop_sharing()
         self.pair_labels()
         self.picture.configure(image=qr(self.engine.pair))
+        self.picture.place(x=53, y=120)
+
+    def toggle_discovery(self):
+        if not self.engine or self.sharing:
+            return
+        if self.invite:
+            self.show_pair()
+            return
+        self.invite = self.engine.discover()
+        if self.invite:
+            self.picture.place_forget()
+            self.pin.configure(text=f"{self.invite.tag}\n\nPIN  {self.invite.pin}")
+            self.pin.place(x=28, y=120)
+            self.pair_labels()
 
     def toggle_share(self):
         if not self.engine:
@@ -379,6 +445,8 @@ class App(ui.CTk):
         if self.sharing:
             self.show_pair()
             return
+        if self.invite:
+            self.show_pair()
         try:
             url = self.engine.share_apk()
         except OSError as exc:
@@ -389,7 +457,7 @@ class App(ui.CTk):
         self.picture.configure(image=qr(url))
 
     def save_apk(self):
-        name = filedialog.asksaveasfilename(initialfile="AirMic.apk", defaultextension=".apk",
+        name = filedialog.asksaveasfilename(initialfile="AirMic-Studio.apk", defaultextension=".apk",
                                              filetypes=[(self.t("apk"), "*.apk")])
         if name:
             try:
@@ -476,8 +544,24 @@ class App(ui.CTk):
 
     def refresh(self):
         e = self.engine
+        # Remote commands update Controls under the audio lock. Only the Tk
+        # thread touches widgets, and select/deselect do not invoke command.
+        noise = self.switches["noise"]
+        if bool(noise.get()) != e.controls.noise:
+            (noise.select if e.controls.noise else noise.deselect)()
+        self.show_backend()
         self.update_echo()
         now = time.monotonic()
+        if self.invite:
+            if self.invite is not e.discovery or not self.invite.active():
+                self.show_pair()
+            else:
+                secs = max(0, math.ceil(self.invite.deadline - now))
+                self.hint.configure(text=f"{self.t('back')}   ·   {secs//60}:{secs%60:02}")
+        if not self.sharing:
+            action_state = "disabled" if e.peer else "normal"
+            if self.hint.cget("state") != action_state:
+                self.hint.configure(state=action_state)
         if self.sharing:
             secs = max(0, math.ceil(e.apk_deadline - now))
             self.hint.configure(text=self.t("transfer", time=f"{secs//60}:{secs%60:02}"))
@@ -515,11 +599,8 @@ class App(ui.CTk):
 
 
 if __name__ == "__main__":
-    # The private USB test build is explicitly named for its default route.
-    # Regular builds keep the user's existing cable-selection behavior.
-    usb_build = (getattr(sys, "frozen", False)
-                 and Path(sys.executable).stem.casefold() == "airmic-usb-test")
-    app = App(use_usb=usb_build or "--usb-mic" in sys.argv[1:])
+    # A renamed executable must not attach an endpoint automatically.
+    app = App(use_usb="--usb-mic" in sys.argv[1:])
     try:
         app.mainloop()
     finally:

@@ -46,7 +46,7 @@ class LanguageTests(unittest.TestCase):
             self.assertIn("USBip", messages["usb_missing"])
             for key in ("usb_missing", "route_usb"):
                 self.assertIn(messages["usb"], messages[key])
-            self.assertIn("Line (AirMic)", messages["usb_ready"])
+            self.assertIn("Line (AirMic Studio)", messages["usb_ready"])
             self.assertTrue({"setup", "installer", "after_install", "route_install"}.isdisjoint(messages))
 
     def test_saved_preference(self):

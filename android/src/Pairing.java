@@ -15,11 +15,22 @@ import javax.net.ssl.*;
  */
 final class Pairing {
     private static final Pattern CODE = Pattern.compile(
-        "AirMic1\\|([0-9]{1,3}(?:\\.[0-9]{1,3}){3})\\|([1-9][0-9]{0,4})\\|([a-f0-9]{64})\\|([a-f0-9]{32})");
+        "AirMic2\\|([0-9]{1,3}(?:\\.[0-9]{1,3}){3})\\|([1-9][0-9]{0,4})\\|([a-f0-9]{64})\\|([a-f0-9]{32})");
     final InetAddress host;
     final int port;
     private final byte[] fingerprint;
     private final byte[] password;
+    private volatile byte[] controlKey;
+
+    // Sharing a QR across successive calls must never share control keys.
+    private Pairing(Pairing qr) {
+        host = qr.host;
+        port = qr.port;
+        fingerprint = qr.fingerprint;
+        password = qr.password;
+    }
+
+    Pairing newSession() { return new Pairing(this); }
 
     Pairing(String content) throws IOException {
         Matcher m = CODE.matcher(content);
@@ -62,7 +73,7 @@ final class Pairing {
         public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
     }
 
-    SSLSocket connect(Socket socket) throws IOException, GeneralSecurityException {
+    private SSLSocket secure(Socket socket) throws IOException, GeneralSecurityException {
         socket.connect(new InetSocketAddress(host, port), 6000);
         // Deliver small audio blocks immediately rather than batching TCP writes.
         socket.setTcpNoDelay(true);
@@ -71,13 +82,115 @@ final class Pairing {
         context.init(null, new TrustManager[] {new CertificatePin()}, null);
         SSLSocket tls = (SSLSocket)context.getSocketFactory().createSocket(
             socket, host.getHostAddress(), port, true);
-        // Verify the pin before disclosing the token. The single-byte reply
-        // must arrive before StreamService opens any recording device.
+        // Verify the exact certificate before disclosing any credentials.
         tls.startHandshake();
+        return tls;
+    }
+
+    SSLSocket connect(Socket socket) throws IOException, GeneralSecurityException {
+        controlKey = null;
+        SSLSocket tls = secure(socket);
         tls.getOutputStream().write(password);
         int reply = tls.getInputStream().read();
-        if (reply != 'Y') throw new Rejected(reply == 'B');
+        // A legacy 'Y' receiver would interpret float bytes as loud PCM16.
+        if (reply != 'F') throw new Rejected(reply == 'B');
+        byte[] key = new byte[16];
+        new DataInputStream(tls.getInputStream()).readFully(key);
+        controlKey = key;
         return tls;
+    }
+
+    // Discovery advertises a public endpoint, never the secret from the QR.
+    // Compare the receiver tag on both screens before entering the PIN.
+    static Pairing offer(String endpoint, InetAddress source) throws IOException {
+        Pairing candidate = new Pairing(endpoint + "|00000000000000000000000000000000");
+        if (!candidate.host.equals(source)) throw new IOException("Wrong source");
+        return candidate;
+    }
+
+    // The UI can cancel before the listener starts, during receive, or during
+    // TLS setup. Serialize binding with cancellation so an old worker can't
+    // take the port back after the user immediately reopens Find PC.
+    static final class Search implements AutoCloseable {
+        private DatagramSocket listener;
+        private boolean stopped;
+        final Socket request;
+
+        Search(Socket request) { this.request = request; }
+
+        synchronized DatagramSocket listen(int port) throws SocketException {
+            if (stopped || listener != null) throw new SocketException("Discovery stopped");
+            return listener = new DatagramSocket(port);
+        }
+
+        synchronized void stopListening() {
+            stopped = true;
+            if (listener != null) listener.close();
+        }
+
+        @Override public void close() {
+            stopListening();
+            try { request.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    // Accept decimal digits from localized keyboards, preserving leading
+    // zeroes. The protocol itself always takes exactly eight ASCII digits.
+    static String pinDigits(CharSequence input) {
+        StringBuilder digits = new StringBuilder(8);
+        for (int i = 0; i < input.length();) {
+            int cp = Character.codePointAt(input, i);
+            int digit = Character.digit(cp, 10);
+            if (digit < 0 || digits.length() == 8) return null;
+            digits.append((char)('0' + digit));
+            i += Character.charCount(cp);
+        }
+        return digits.toString();
+    }
+
+    static Pairing redeem(String endpoint, String pin, Socket outer)
+            throws IOException, GeneralSecurityException {
+        try (Socket socket = outer) {
+            if (socket.isClosed()) throw new SocketException("Pairing cancelled");
+            if (!pin.matches("[0-9]{8}")) throw new IOException("Invalid PIN");
+            Pairing offer = new Pairing(endpoint + "|00000000000000000000000000000000");
+            try (SSLSocket tls = offer.secure(socket)) {
+                byte[] request = new byte[33];
+                java.util.Arrays.fill(request, (byte)' ');
+                request[0] = 'P';
+                System.arraycopy(pin.getBytes(StandardCharsets.US_ASCII), 0, request, 1, 8);
+                if (socket.isClosed()) throw new SocketException("Pairing cancelled");
+                tls.getOutputStream().write(request);
+                DataInputStream response = new DataInputStream(tls.getInputStream());
+                if (response.read() != 'P') throw new IOException("Pairing refused");
+                byte[] token = new byte[32];
+                response.readFully(token);
+                return new Pairing(endpoint + "|" + new String(token, StandardCharsets.US_ASCII));
+            }
+        }
+    }
+
+    // Keep settings requests off the audio socket and recorder thread. A
+    // delayed command from an older call cannot change the new call.
+    boolean noise(Boolean desired) throws IOException, GeneralSecurityException {
+        return noise(desired, new Socket());
+    }
+
+    boolean noise(Boolean desired, Socket socket) throws IOException, GeneralSecurityException {
+        byte[] key = controlKey;
+        try (Socket outer = socket) {
+            if (key == null) throw new IOException("Session has ended");
+            try (SSLSocket tls = secure(outer)) {
+                byte[] request = new byte[49];
+                System.arraycopy(password, 0, request, 0, 32);
+                request[32] = (byte)(desired == null ? '?' : desired ? '1' : '0');
+                System.arraycopy(key, 0, request, 33, key.length);
+                tls.getOutputStream().write(request);
+                int reply = tls.getInputStream().read();
+                if (reply != '0' && reply != '1') throw new IOException("Control unavailable");
+                return reply == '1';
+            }
+        }
     }
 
     static class Rejected extends IOException {

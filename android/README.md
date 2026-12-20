@@ -1,6 +1,6 @@
-# AirMic 1.2.1 for Android
+# AirMic Studio for Android
 
-AirMic sends one microphone channel to a Windows receiver over your private network. The app requires Android 8.0 (API 26) or later and targets Android 15 (API 35). It does not require Google Play services.
+Studio for Android 8.0 and newer sends 48 kHz stereo Float32 over your private network. Install the matching Windows Studio receiver. The package name is `local.airmic.phone.studio`, so the original AirMic app and settings stay separate. See [getting started](../docs/STUDIO.md).
 
 **AI disclosure.** OpenAI Codex generated the AirMic Android implementation, tests and documentation with direction from the project owner. The QR decoder is the separately licensed ZXing library. Review the code and test your own hardware before relying on it, especially when switching microphones or handling sensitive audio.
 
@@ -21,14 +21,16 @@ Arabic and Urdu use a right-to-left layout. IP addresses and signed gain reading
 ## Connect a phone
 
 1. Copy your built `AirMic.apk` to the phone, for example over USB. Open the APK to install it. If Android asks for permission to install from the Files app, grant it only to the app you use for this install, then turn it back off.
-2. Connect your phone and PC to the same trusted private network. Start AirMic on Windows and display the pairing QR. Treat the pairing QR like a password.
-3. On Android, open AirMic, tap **Scan pairing QR code**, grant camera access and frame the pairing code. If the receiver also shows an APK download QR, use the separate pairing code for this step.
+2. Connect both devices to the same trusted private network. For a wired link choose **Set up USB**, turn on tethering and select the new Windows network adapter. Tethering may use mobile data.
+3. Open **AirMic Studio** and scan the pairing QR. Alternatively, tap **Find PC** on both devices, compare the ID on each screen and enter the one-time PIN. Camera permission is optional. The Android installer QR is separate from the pairing QR.
 4. Check the displayed IP address against the receiver. Tap **Start microphone**. Grant microphone permission. On Android 13 and later, notification permission lets you mute or stop from the notification shade. AirMic will also work with those controls hidden.
-5. The phone meter shows the signal after phone gain. Adjust noise filters on the PC. On the phone, **Mute** continues capturing audio but sends silence, **Unmute** resumes sending audio, and **Stop** ends the stream and releases the mic. You can lock the screen while connected.
+5. The phone meter shows sound after phone gain. While live you can switch Windows noise reduction from **Mic settings**. The Windows receiver selects the algorithm. **Mute** continues capturing audio but sends silence. **Stop** releases the mic.
 
 The app and notification share the same controls. If you tap the same **Mute** command twice before the button updates, the mic stays muted. AirMic ignores delayed controls from previous connections. A new session starts unmuted.
 
 ## Mic settings
+
+Studio starts in **Natural** at 0 dB. The live format reports the app input. Android may convert the underlying signal. When stereo is unavailable Studio can send mono on both channels. **Keep screen on while streaming** works while this screen is visible.
 
 AirMic remembers the input name, preset, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
 
@@ -65,7 +67,7 @@ Follow [the build instructions](../BUILD.md) before running tests. Each check co
 - From this Android directory, run `python test/locales.py` with Python 3 to compare every translation with the English string IDs, format arguments, Java references and system language list. This checks resource coverage. To check layout and wording, switch languages on a device and inspect the pairing screen, input picker, gain settings and live notification.
 - Run `python test/themes.py` to check text and meter color contrast in both palettes. On a device, switch themes while streaming, with **Mic settings** open and the microphone muted. Verify that the PC remains connected, the input and gain stay selected, and the phone continues sending silence until you unmute.
 - [Receiver integration test](test/pc_test.py) runs the Windows receiver on loopback and compares ten PCM blocks byte for byte. Its Java client can retry QR decoding in aligned-image mode. The phone scanner instead requests another camera frame.
-- An Android 15 emulator test of a development build covered an in-place upgrade, preset selection and gain persistence after a cold launch. It used no physical microphone. These checks do not establish sound quality, latency or compatibility with a particular phone or headset.
+- Android emulator checks covered the Studio package, initial settings, tethering guidance, discovery cancellation and pairing using a forwarded announcement. See [test limits](../docs/STUDIO.md#what-was-checked).
 
 On a real phone, test camera focus and input selection. While streaming, lock the screen and confirm that the receiver continues getting audio. Mute from the notification, change presets and confirm that the receiver stays silent until you unmute. Stop and immediately restart, then check the selected input and Bluetooth audio again. Test each wired, USB and Bluetooth device you intend to use. In a private test session, disconnect an explicitly selected external mic and confirm that the stream stops. Phone power management, competing apps and vendor audio processing can change the result.
 
@@ -73,6 +75,4 @@ ZXing Core is used under the Apache License 2.0. See [the notices](NOTICES.txt) 
 
 ## Wire format
 
-The code contains five fields separated by vertical bars. They are the literal AirMic1, a private IPv4 address, a decimal TCP port, a lowercase SHA-256 digest of the server certificate in DER form, and a 32-character lowercase hex session password.
-
-The phone pins that certificate before sending the ASCII password plus a single LF over TLS. The receiver replies with one ASCII byte. Y accepts, B means busy and N declines. After acceptance the phone sends 48,000 signed 16-bit little-endian mono PCM samples per second without framing. The receiver processes 480 samples every 10 ms. Closing the connection stops the stream.
+See [the Studio protocol](../docs/DESIGN.md#on-the-wire) for the AirMic2 QR, discovery, per-session noise control, 3,840-byte audio blocks and older client rejection.

@@ -4,12 +4,12 @@
     <string name="connecting">Connecting…</string>
     <string name="muted">Muted</string>
     <string name="live">Microphone live</string>
-    <string name="pair_help">Join the same Wi-Fi as your PC. Open AirMic on Windows and scan its pairing QR code.</string>
+    <string name="pair_help">Connect to the same Wi-Fi or use USB tethering. Open AirMic Studio on Windows, then find your PC or scan its pairing code.</string>
     <string name="ready_help">Check your settings, then start the microphone to send audio.</string>
     <string name="connecting_help">Verifying the PC before opening your microphone.</string>
     <string name="muted_help">Sending silence. Tap Unmute to resume.</string>
     <string name="live_help">Adjust the microphone below. Streaming continues when you lock your phone.</string>
-    <string name="local_wifi">Local Wi-Fi</string>
+    <string name="local_wifi">Local network</string>
     <string name="pc_address">PC / %1$s</string>
     <string name="start_mic">Start microphone</string>
     <string name="scan">Scan pairing QR code</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">Allow microphone access to stream audio.</string>
     <string name="scan_frame">Fit the entire code inside the frame.</string>
     <string name="camera_unavailable">Camera unavailable. Close other camera apps and try again.</string>
-    <string name="wrong_qr">Use the pairing QR code from AirMic on Windows.</string>
+    <string name="wrong_qr">Use the pairing QR code from AirMic Studio on Windows.</string>
     <string name="phone_mic">Phone mic</string>
     <string name="system_mic">Android default</string>
     <string name="bt_headset">Bluetooth headset</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">Connecting to PC</string>
     <string name="notification_muted">Microphone muted</string>
     <string name="notification_channel">Microphone</string>
-    <string name="start_error">Keep AirMic open and allow microphone access before starting.</string>
+    <string name="start_error">Keep AirMic Studio open and allow microphone access before starting.</string>
     <string name="stalled">Connection stalled. Check Wi-Fi and reconnect.</string>
     <string name="lost">Connection lost. Check Wi-Fi and reconnect.</string>
     <string name="verify_error">Could not verify this PC. Scan the current pairing QR code again.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">Headset input</string>
     <string name="fallback_input">%1$s (fallback)</string>
     <string name="wide">Wide pickup</string>
+    <string name="app_stereo">App input · Stereo · %1$s</string>
+    <string name="app_mono">App input · Mono on both channels · %1$s</string>
+    <string name="find_pc">Find PC</string>
+    <string name="usb_setup">Set up USB</string>
+    <string name="usb_help">Connect your phone to the PC with a USB data cable. Turn on USB tethering in Android settings. Your PC may use mobile data. Select the USB network in AirMic Studio on Windows, then pair the phone.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="keep_screen">Keep screen on while streaming</string>
+    <string name="pc_noise">PC noise suppression</string>
+    <string name="checking_noise">Checking noise suppression on the PC…</string>
+    <string name="noise_unavailable">Couldn’t confirm the PC noise setting. Reopen mic settings to retry.</string>
+    <string name="find_instruction">Choose Find PC in AirMic Studio on Windows, then select the matching ID below.</string>
+    <string name="find_empty">No PC found. Try Find PC again on both devices or scan the QR code.</string>
+    <string name="pin_instruction">Check that this ID matches the PC, then enter its 8-digit PIN.</string>
+    <string name="pin_error">Couldn’t pair. Check the ID and PIN, then try Find PC again.</string>
 </resources>

@@ -9,7 +9,6 @@ import android.os.*;
 import java.io.*;
 import java.net.*;
 import java.security.GeneralSecurityException;
-import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import javax.net.ssl.*;
@@ -26,22 +25,23 @@ public final class StreamService extends Service {
     private final Object recorderLock = new Object();
     private AudioRecord activeRecorder;
     private static final String CHANNEL = "mic";
-    private static final int RATE = 48000;
-    private static final int SAMPLES = RATE / 100; // 10 ms per packet
 
     // The launcher and service share one process. Keep the scanned secret in memory
     // only, so neither the QR nor the token is written to preferences or logs.
     static Pairing pairing;
+    Pairing session;
     static StreamService current;
     // Store IDs, not translated messages. The activity may be recreated in a
     // different language while an error or an active route is still visible.
     static int message;
     volatile boolean live, closing;
-    volatile int level, gainDb;
+    volatile float level;
+    volatile int gainDb;
     private volatile int sourceLabel;
+    private volatile StudioPcm.Format captureFormat;
     private volatile boolean sourceFallback, sourceWide, routing;
     volatile String routed = "";
-    private volatile long lastWrite;
+    private volatile long lastWrite, setupDeadline;
     private final Socket socket = new Socket();
     private final Handler main = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
@@ -59,7 +59,7 @@ public final class StreamService extends Service {
                 .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
                 .setContentTitle(getString(!live ? R.string.notification_connecting :
                         controls.muted() ? R.string.notification_muted : R.string.live))
-                .setContentText("AirMic  •  " + MicSettings.leftToRight(this, pairing.host.getHostAddress()));
+                .setContentText("AirMic Studio  •  " + MicSettings.leftToRight(this, pairing.host.getHostAddress()));
         if (live) b.addAction(new Notification.Action.Builder(null,
                 getString(controls.muted() ? R.string.unmute : R.string.mute), command(controls.muteAction())).build());
         return b.addAction(new Notification.Action.Builder(null, getString(R.string.stop), command(controls.stop)).build()).build();
@@ -81,7 +81,14 @@ public final class StreamService extends Service {
 
     String routeLabel(Context c) {
         String label = MicInput.label(c, routed);
-        return routing ? c.getString(R.string.connecting_input, label) : label;
+        if (routing) return c.getString(R.string.connecting_input, label);
+        StudioPcm.Format format = captureFormat;
+        if (format == null) return label;
+        // AudioRecord may convert the device format. Report only what the app
+        // receives, without claiming native precision or independent mics.
+        String details = format.rate / 1000 + " kHz · " + (format.floating ? "Float32" : "PCM16");
+        return label + "\n" + c.getString(format.channels == 2 ? R.string.app_stereo :
+                R.string.app_mono, MicSettings.leftToRight(c, details));
     }
 
     String sourceDescription(Context c) {
@@ -115,7 +122,7 @@ public final class StreamService extends Service {
                 // Keep the CPU available while the screen is off. Release it on every exit.
                 wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AirMic:mic");
                 wake.acquire();
-                Pairing target = pairing;
+                Pairing target = session = pairing.newSession();
                 new Thread(() -> stream(target), "AirMic audio").start();
                 main.postDelayed(checkConnection, 2000);
             } catch (RuntimeException e) {
@@ -137,7 +144,13 @@ public final class StreamService extends Service {
     private final Runnable checkConnection = new Runnable() {
         @Override public void run() {
             if (closing) return;
-            if (live && SystemClock.elapsedRealtime() - lastWrite > 7000) {
+            long now = SystemClock.elapsedRealtime();
+            long deadline = setupDeadline;
+            // A vendor can block inside recorder setup. Keep a second bound
+            // on the UI thread, including while the silence sender is active.
+            if (deadline != 0 && now >= deadline) {
+                finishSession(R.string.input_error);
+            } else if (deadline == 0 && live && now - lastWrite > 7000) {
                 finishSession(R.string.stalled);
             } else main.postDelayed(this, 2000);
         }
@@ -173,13 +186,7 @@ public final class StreamService extends Service {
         return false;
     }
 
-    private AudioRecord openMic(int mode, MicInput input) {
-        int minimum = AudioRecord.getMinBufferSize(input.rate(), AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT);
-        if (minimum <= 0) throw new MicInput.Unavailable();
-        // Android specifies the recorder buffer in bytes. Reserve at least
-        // four 10 ms blocks of 16-bit mono samples for scheduling delays.
-        int size = Math.max(minimum, input.rate() / 100 * 2 * 4);
+    private AudioRecord openMic(int mode, MicInput input, StudioPcm.Format format) {
         int basic = MediaRecorder.AudioSource.MIC;
         int speech = MediaRecorder.AudioSource.VOICE_RECOGNITION;
         int raw = MediaRecorder.AudioSource.UNPROCESSED;
@@ -195,16 +202,22 @@ public final class StreamService extends Service {
             sources = mode == MicSettings.NATURAL && supportsRaw
                     ? new int[]{raw, speech, basic} : new int[]{speech, basic};
         }
+        int mask = format.channels == 2 ? AudioFormat.CHANNEL_IN_STEREO : AudioFormat.CHANNEL_IN_MONO;
+        int encoding = format.floating ? AudioFormat.ENCODING_PCM_FLOAT : AudioFormat.ENCODING_PCM_16BIT;
+        int minimum = AudioRecord.getMinBufferSize(format.rate, mask, encoding);
+        if (minimum <= 0) return null;
+        // Android sizes the recorder in bytes. Reserve four 10 ms blocks.
+        int size = Math.max(minimum, format.samples * (format.floating ? 4 : 2) * 4);
         for (int source : sources) {
             if (closing) throw new IllegalStateException();
             AudioRecord recorder = null;
             try {
-                recorder = new AudioRecord(source, input.rate(), AudioFormat.CHANNEL_IN_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT, size);
-                if (recorder.getState() != AudioRecord.STATE_INITIALIZED)
-                    throw new IllegalStateException();
+                recorder = new AudioRecord(source, format.rate, mask, encoding, size);
+                if (recorder.getState() != AudioRecord.STATE_INITIALIZED
+                        || recorder.getSampleRate() != format.rate || recorder.getChannelCount() != format.channels
+                        || recorder.getAudioFormat() != encoding) throw new IllegalStateException();
                 input.prefer(recorder);
-                boolean wide = mode != MicSettings.STANDARD && MicInput.PHONE.equals(input.name)
+                boolean wide = mode == MicSettings.HANDS_FREE && MicInput.PHONE.equals(input.name)
                         && requestRoomPickup(recorder);
                 if (closing) throw new IllegalStateException();
                 recorder.startRecording();
@@ -214,13 +227,14 @@ public final class StreamService extends Service {
                         : source == speech ? R.string.speech_input : R.string.standard_input;
                 sourceFallback = !input.bluetooth && mode == MicSettings.NATURAL && source != raw;
                 sourceWide = wide;
+                captureFormat = format;
                 return recorder;
             } catch (RuntimeException e) {
                 if (recorder != null) recorder.release();
-                if (e instanceof SecurityException || source == basic) throw e;
+                if (e instanceof SecurityException || closing) throw e;
             }
         }
-        throw new IllegalStateException();
+        return null;
     }
 
     private void capture(OutputStream output) throws IOException {
@@ -238,10 +252,29 @@ public final class StreamService extends Service {
                 InputChoice choice = MicInput.selected;
                 MicInput input = MicInput.find(this, choice);
                 try {
-                    input.begin(this);
                     // A preset change reopens only the recorder. Changing the
                     // device also unwinds Bluetooth. Both keep TLS and mute.
-                    while (!closing && choice == MicInput.selected) readPreset(input, choice, output);
+                    boolean begun = false;
+                    while (!closing && choice == MicInput.selected) {
+                        StudioPcm.Probe probe = new StudioPcm.Probe(input.bluetooth, input.rate(),
+                                SystemClock.elapsedRealtime());
+                        setupDeadline = probe.deadline;
+                        routing = true;
+                        routed = choice.displayName();
+                        sourceLabel = gainDb = 0;
+                        level = 0;
+                        captureFormat = null;
+                        try (StudioPcm.StartupSilence silence = new StudioPcm.StartupSilence(output,
+                                () -> main.post(() -> finishSession(R.string.lost)))) {
+                            if (!begun) {
+                                input.begin(this);
+                                begun = true;
+                            }
+                            readPreset(input, choice, output, probe, silence);
+                        } finally {
+                            setupDeadline = 0;
+                        }
+                    }
                 } finally {
                     input.end();
                 }
@@ -251,78 +284,99 @@ public final class StreamService extends Service {
         }
     }
 
-    private void readPreset(MicInput input, InputChoice choice, OutputStream output) throws IOException {
+    private void readPreset(MicInput input, InputChoice choice, OutputStream output,
+                            StudioPcm.Probe probe, StudioPcm.StartupSilence silence) throws IOException {
         int mode = MicSettings.active.mode;
-        routing = true;
-        routed = choice.displayName();
-        sourceLabel = level = gainDb = 0;
-        MicGain gain = new MicGain();
-        AudioRecord mic = openMic(mode, input);
-        try {
-            synchronized (recorderLock) {
-                if (closing) return;
-                activeRecorder = mic;
-            }
-            lastWrite = SystemClock.elapsedRealtime();
-            if (!live) {
-                live = true;
-                main.post(this::updateNotification);
-            }
-            long deadline = lastWrite + (input.bluetooth ? 15000 : 2500);
-            boolean confirmed = false;
-            short[] samples = new short[SAMPLES];
-            byte[] packet = new byte[SAMPLES * 2];
-            while (!closing && choice == MicInput.selected) {
-                MicSettings settings = MicSettings.active;
-                if (settings.mode != mode) return;
-                int count = mic.read(samples, 0, input.rate() / 100, AudioRecord.READ_BLOCKING);
-                if (closing || choice != MicInput.selected || mode != MicSettings.active.mode) return;
-                if (count <= 0) throw new IllegalStateException();
-                // A route request can succeed before Android switches mics.
-                // Send silence until the requested route is reported. The route
-                // is sampled once per read, so this check cannot establish which
-                // mic produced every sample in a block spanning a route change.
-                AudioDeviceInfo actual = mic.getRoutedDevice();
-                boolean ready = input.matches(actual);
-                if (!ready) {
-                    if (confirmed || SystemClock.elapsedRealtime() > deadline)
-                        throw new MicInput.Unavailable();
-                } else {
-                    confirmed = true;
-                    if (MicInput.SYSTEM.equals(input.name) || MicInput.LEGACY.equals(input.name))
-                        routed = MicInput.describe(actual);
-                    routing = false;
+        while (!closing && choice == MicInput.selected && mode == MicSettings.active.mode) {
+            StudioPcm.Format format = probe.next(SystemClock.elapsedRealtime());
+            if (format == null) throw new MicInput.Unavailable();
+            AudioRecord mic = openMic(mode, input, format);
+            if (mic == null) continue;
+            try {
+                synchronized (recorderLock) {
+                    if (closing) return;
+                    activeRecorder = mic;
                 }
-                if (input.rate() == 8000) count = MicGain.expandSco(samples, count);
-                // The receiver expects signed little-endian 16-bit samples. Muting keeps
-                // the stream in sync by sending exactly the same number of silent samples.
-                if (controls.muted() || !ready || choice != MicInput.selected) {
-                    Arrays.fill(packet, (byte)0);
-                    gain.reset();
-                    level = 0;
-                } else {
-                    gain.apply(samples, count, settings.automatic, settings.db);
-                    for (int i = 0; i < count; i++) {
-                        int sample = samples[i];
-                        packet[2*i] = (byte)sample;
-                        packet[2*i + 1] = (byte)(sample >> 8);
-                    }
-                    level = Math.max(gain.peak, level * 9 / 10);
+                if (!live) {
+                    live = true;
+                    main.post(this::updateNotification);
                 }
-                gainDb = gain.gainDb;
-                if (closing) break;
-                // The user can mute or switch inputs while gain is being applied.
-                // Recheck before writing. Bytes already queued cannot be withdrawn.
-                if (controls.muted() || choice != MicInput.selected) Arrays.fill(packet, (byte)0);
-                output.write(packet, 0, count * 2);
-                lastWrite = SystemClock.elapsedRealtime();
+                if (readFormat(input, choice, output, probe, silence, mic, format, mode)) return;
+            } finally {
+                synchronized (recorderLock) {
+                    activeRecorder = null;
+                }
+                mic.release();
             }
-        } finally {
-            synchronized (recorderLock) {
-                activeRecorder = null;
-            }
-            mic.release();
         }
+    }
+
+    // False means this format failed before the selected route was confirmed.
+    private boolean readFormat(MicInput input, InputChoice choice, OutputStream output,
+                               StudioPcm.Probe probe, StudioPcm.StartupSilence silence,
+                               AudioRecord mic, StudioPcm.Format format, int mode) throws IOException {
+        StudioPcm audio = new StudioPcm(format);
+        int revision = controls.revision();
+        while (!closing && choice == MicInput.selected) {
+            MicSettings settings = MicSettings.active;
+            if (settings.mode != mode) return true;
+            if (audio.offset() == 0) {
+                // Even a full mute cycle between two reads must discard
+                // the previous Bluetooth interpolation sample and gain.
+                int currentRevision = controls.revision();
+                if (revision != currentRevision) audio.silence();
+                revision = currentRevision;
+            }
+            // Nonblocking first reads let us try another format if the recorder
+            // starts but returns no data or Android never selects the input.
+            int readMode = probe.confirmed() ? AudioRecord.READ_BLOCKING : AudioRecord.READ_NON_BLOCKING;
+            int count;
+            AudioDeviceInfo actual;
+            boolean ready;
+            try {
+                count = format.floating ? mic.read(audio.samples, audio.offset(), audio.remaining(), readMode)
+                        : mic.read(audio.pcm16, audio.offset(), audio.remaining(), readMode);
+                if (count > audio.remaining() || count % format.channels != 0) count = -1;
+                actual = count > 0 ? mic.getRoutedDevice() : null;
+                ready = count > 0 && input.matches(actual);
+            } catch (IllegalStateException | IllegalArgumentException e) {
+                if (probe.confirmed()) throw e;
+                return false;
+            }
+            if (closing || choice != MicInput.selected || mode != MicSettings.active.mode) return true;
+            switch (probe.observe(SystemClock.elapsedRealtime(), count, ready)) {
+                case WAIT:
+                    // Discard all unconfirmed samples and avoid a busy loop.
+                    SystemClock.sleep(4);
+                    continue;
+                case RETRY:
+                    return false;
+                case STOP:
+                    throw new MicInput.Unavailable();
+                case ACCEPT:
+                    break;
+            }
+            if (MicInput.SYSTEM.equals(input.name) || MicInput.LEGACY.equals(input.name))
+                routed = MicInput.describe(actual);
+            if (!audio.append(count, ready)) continue;
+            if (routing) {
+                silence.close();
+                lastWrite = SystemClock.elapsedRealtime();
+                setupDeadline = 0;
+                routing = false;
+            }
+            audio.encode(controls.canSend(revision), settings.automatic, settings.db);
+            if (closing || choice != MicInput.selected || mode != MicSettings.active.mode) return true;
+            // Recheck immediately before writing. Bytes already queued
+            // on the socket cannot be withdrawn.
+            boolean allowed = controls.canSend(revision);
+            if (!allowed) audio.silence();
+            output.write(audio.packet);
+            level = allowed ? Math.max(audio.gain.peak, level * .9f) : 0;
+            gainDb = audio.gain.gainDb;
+            lastWrite = SystemClock.elapsedRealtime();
+        }
+        return true;
     }
 
     private void closeResources() {

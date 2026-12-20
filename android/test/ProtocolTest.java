@@ -32,6 +32,10 @@ public class ProtocolTest {
         String decoded = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(image))).getText();
         check(decoded.equals(data));
         new Pairing(decoded);
+        try {
+            new Pairing(decoded.replace("AirMic2|", "AirMic1|"));
+            throw new AssertionError("Accepted a legacy QR");
+        } catch (IOException expected) {}
         for (String invalid : List.of("127.0.0.1", "8.8.8.8", "192.168.01.4", "10.0.0.256", "172.32.0.1", "host")) {
             try {
                 new Pairing(decoded.replace("192.168.50.10",invalid));
@@ -52,9 +56,10 @@ public class ProtocolTest {
                     check(!wrongPin);
                     check(new String(auth, StandardCharsets.US_ASCII).equals(token+"\n"));
                     child.getOutputStream().write(reply);
-                    if (reply == 'Y') {
-                        byte[] audio = child.getInputStream().readNBytes(960);
-                        check(audio.length == 960 && audio[959] == 101);
+                    if (reply == 'F') {
+                        child.getOutputStream().write(new byte[16]);
+                        byte[] audio = child.getInputStream().readNBytes(3840);
+                        check(audio.length == 3840 && audio[3839] == 101);
                     }
                     return true;
                 } catch (IOException e) {
@@ -62,7 +67,7 @@ public class ProtocolTest {
                     throw new RuntimeException(e);
                 }
             });
-            Pairing pairing = new Pairing("AirMic1|10.1.1.2|" + listener.getLocalPort()
+            Pairing pairing = new Pairing("AirMic2|10.1.1.2|" + listener.getLocalPort()
                     + "|" + (wrongPin ? "0".repeat(64) : pin) + "|" + token);
             // The real parser only accepts private IPs. Route this test connection
             // to our own machine without changing or bypassing the TLS logic.
@@ -71,16 +76,84 @@ public class ProtocolTest {
                     super.connect(new InetSocketAddress(local, listener.getLocalPort()), timeout);
                 }
             }; SSLSocket tls = pairing.connect(outer)) {
-                check(!wrongPin && reply == 'Y');
-                byte[] audio = new byte[960];
-                audio[959] = 101;
+                check(!wrongPin && reply == 'F');
+                byte[] audio = new byte[3840];
+                audio[3839] = 101;
                 tls.getOutputStream().write(audio);
             } catch (SSLHandshakeException expected) {
                 check(wrongPin);
             } catch (Pairing.Rejected expected) {
-                check(reply == 'B' || reply == 'N');
+                check(reply == 'B' || reply == 'N' || reply == 'Y');
             }
             check(peer.get(7, TimeUnit.SECONDS));
+        }
+    }
+
+    private static void localizedPins() throws Exception {
+        for (String code : List.of("01234567", "٠١٢٣٤٥٦٧", "۰۱۲۳۴۵۶۷", "০১২৩৪৫৬৭", "०१२३४५६७",
+                "０１２３４５６７", "𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟", "0١২३4５𝟞7")) {
+            check("01234567".equals(Pairing.pinDigits(code)));
+        }
+        check("".equals(Pairing.pinDigits(""))); // Deleting digits.
+        check("02".equals(Pairing.pinDigits("٠२"))); // Partial keyboard input.
+        for (String bad : List.of("0 1234567", "0123456A", "0123456²", "٠١٢٣٤٥٦٧٨"))
+            check(Pairing.pinDigits(bad) == null);
+        for (String bad : List.of("1234567", "123456789", "٠١٢٣٤٥٦٧")) {
+            try {
+                Pairing.redeem("AirMic2|10.1.1.2|48765|" + pin, bad, new Socket() {
+                    @Override public void connect(SocketAddress host, int timeout) {
+                        throw new AssertionError("Invalid PIN reached the wire");
+                    }
+                });
+                throw new AssertionError("Invalid wire PIN");
+            } catch (IOException expected) { }
+        }
+    }
+
+    private static void cancelDiscovery() throws Exception {
+        try (Pairing.Search old = new Pairing.Search(new Socket());
+             Pairing.Search retry = new Pairing.Search(new Socket())) {
+            DatagramSocket first = old.listen(0);
+            int port = first.getLocalPort();
+            old.close();
+            check(first.isClosed() && old.request.isClosed());
+            try {
+                old.listen(port);
+                throw new AssertionError("Cancelled worker reclaimed the port");
+            } catch (SocketException expected) { }
+            DatagramSocket second = retry.listen(port);
+            old.close(); // Delayed cancellation must not affect a newer search.
+            check(!second.isClosed());
+            retry.stopListening();
+            check(second.isClosed() && !retry.request.isClosed());
+        }
+
+        // Stall the handshake after receiving the client's first TLS byte.
+        // Closing the search must interrupt the pending PIN exchange promptly.
+        InetAddress local = InetAddress.getLoopbackAddress();
+        try (ServerSocket pc = new ServerSocket(0, 1, local);
+             Pairing.Search search = new Pairing.Search(new Socket() {
+                 @Override public void connect(SocketAddress host, int timeout) throws IOException {
+                     super.connect(new InetSocketAddress(local, pc.getLocalPort()), timeout);
+                 }
+             })) {
+            pc.setSoTimeout(5000);
+            CompletableFuture<Boolean> cancelled = CompletableFuture.supplyAsync(() -> {
+                try {
+                    Pairing.redeem("AirMic2|10.1.1.2|48765|" + pin, "01234567", search.request);
+                    return false;
+                } catch (IOException expected) {
+                    return search.request.isClosed();
+                } catch (GeneralSecurityException error) {
+                    throw new RuntimeException(error);
+                }
+            });
+            try (Socket client = pc.accept()) {
+                client.setSoTimeout(5000);
+                check(client.getInputStream().read() >= 0);
+                search.close();
+                check(cancelled.get(2, TimeUnit.SECONDS));
+            }
         }
     }
 
@@ -92,11 +165,14 @@ public class ProtocolTest {
         managers.init(keys, "test-only".toCharArray());
         server = SSLContext.getInstance("TLS");
         server.init(managers.getKeyManagers(), null, null);
-        checkCode("AirMic1|192.168.50.10|48765|" + pin + "|" + token);
-        exchange('Y', false);
+        checkCode("AirMic2|192.168.50.10|48765|" + pin + "|" + token);
+        localizedPins();
+        cancelDiscovery();
+        exchange('F', false);
+        exchange('Y', false);  // Legacy receiver must fail closed.
         exchange('B', false);
         exchange('N', false);
-        exchange('Y', true);
-        System.out.println("PASS: QR rotation, private address validation, pinned TLS, auth, busy, denied and PCM transfer.");
+        exchange('F', true);
+        System.out.println("PASS: QR rotation, private address validation, localized PINs, discovery cancellation, pinned TLS, auth, busy, denied, legacy rejection and Studio transfer.");
     }
 }

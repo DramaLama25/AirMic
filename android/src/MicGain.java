@@ -1,49 +1,38 @@
 package local.airmic.phone;
 
-/** Level one audio block at a time, before sending it to the PC. No Android dependencies. */
+/** One gain envelope for both channels preserves the stereo image. */
 final class MicGain {
-    // Older Bluetooth SCO inputs provide 80 samples for 10 ms. Interpolate
-    // in place, backwards, so the PC still receives 480 samples per block.
-    // The caller must reserve six output slots per valid input sample. Repeating
-    // the first sample avoids reading before the buffer at each block boundary.
-    // Upsampling keeps the stream clock consistent but cannot recover lost treble.
-    static int expandSco(short[] data, int length) {
-        for (int i = length - 1; i >= 0; i--) {
-            int current = data[i];
-            int previous = i == 0 ? current : data[i - 1];
-            for (int j = 0; j < 6; j++)
-                data[6*i+j] = (short)(previous + (current-previous)*(j+1)/6);
-        }
-        return length * 6;
-    }
     private double scale = 1;
     private boolean fresh = true;
     private int hold;
-    int peak, gainDb;
+    float peak;
+    int gainDb;
 
     void reset() {
         fresh = true;
         scale = 1;
-        peak = gainDb = hold = 0;
+        peak = 0;
+        gainDb = hold = 0;
     }
 
-    void apply(short[] samples, int length, boolean auto, int db) {
-        // AudioRecord can return a short read. Anything past length may still
-        // contain data from the previous block and must stay out of the meter.
-        int inputPeak = 0;
-        for (int i = 0; i < length; i++)
-            inputPeak = Math.max(inputPeak, Math.abs((int)samples[i]));
+    /** Process one full block of interleaved Float32 stereo at 48 kHz. */
+    void apply(float[] samples, boolean auto, int db) {
+        float inputPeak = 0;
+        for (int i = 0; i < samples.length; i++) {
+            // A vendor returning invalid data must not poison the gain state.
+            if (!Float.isFinite(samples[i])) samples[i] = 0;
+            inputPeak = Math.max(inputPeak, Math.abs(samples[i]));
+        }
 
-        // The original, unboosted setting is an exact bypass.
+        // Zero gain preserves every finite sample, including values that
+        // would disappear in an intermediate 16-bit conversion.
         if (db == 0) {
             reset();
             peak = inputPeak;
             return;
         }
-        // Gain multiplies sample amplitude. A 6 dB increase roughly doubles it.
         double limit = Math.pow(10, db / 20.0);
         if (fresh) {
-            // Start at about +12 dB for distant voices. Increase gradually.
             scale = auto ? Math.min(limit, 4) : limit;
             fresh = false;
         }
@@ -51,12 +40,10 @@ final class MicGain {
         if (auto) {
             // Aim for speech peaks near -10 dBFS. Hold the level between
             // syllables instead of turning up background hiss during pauses.
-            if (inputPeak < 60) goal = scale;
-            else goal = Math.max(1, Math.min(limit, 10400.0 / inputPeak));
+            if (inputPeak < .00183) goal = scale;
+            else goal = Math.max(1, Math.min(limit, .3174 / inputPeak));
         }
-        // These coefficients are per block. With 10 ms reads, 14 blocks hold
-        // the reduced gain for about 140 ms. Revisit this timing if the block
-        // size changes. Repeated short reads also shorten the hold.
+        // Each block lasts 10 ms, so the hold below lasts about 140 ms.
         double next = scale;
         if (goal < scale) {
             next += (goal - scale) * (auto ? .40 : 1);
@@ -66,20 +53,18 @@ final class MicGain {
         } else {
             next += (goal - scale) * (auto ? .025 : .15);
         }
-        // Look at the whole 10 ms block before applying gain. Even a sudden
-        // close sound cannot overflow a signed 16-bit sample. No extra buffer.
-        // Cap both ends of the ramp so even its first sample fits. The limiter
-        // also applies in manual mode and may briefly push actual gain below 0 dB.
-        double safe = Math.min(limit, 30000.0 / Math.max(1, inputPeak));
+        // Use the louder channel to cap both ends of the ramp. Even its
+        // first frame has some headroom if a sudden peak arrives on one side.
+        double safe = inputPeak == 0 ? limit : Math.min(limit, .9155 / inputPeak);
         double start = Math.min(scale, safe);
         scale = Math.min(next, safe);
         if (next > safe) hold = 14;
         peak = 0;
-        for (int i = 0; i < length; i++) {
-            double multiplier = start + (scale - start) * (i + 1) / length;
-            int sample = (int)Math.round(samples[i] * multiplier);
-            samples[i] = (short)sample;
-            peak = Math.max(peak, Math.abs(sample));
+        for (int i = 0; i < samples.length; i += 2) {
+            double multiplier = start + (scale - start) * (i + 2) / samples.length;
+            samples[i] *= multiplier;
+            samples[i + 1] *= multiplier;
+            peak = Math.max(peak, Math.max(Math.abs(samples[i]), Math.abs(samples[i + 1])));
         }
         gainDb = (int)Math.round(20 * Math.log10(scale));
     }

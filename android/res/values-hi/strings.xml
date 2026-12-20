@@ -4,12 +4,12 @@
     <string name="connecting">कनेक्ट हो रहा है…</string>
     <string name="muted">माइक म्यूट है</string>
     <string name="live">माइक चालू है</string>
-    <string name="pair_help">फ़ोन और कंप्यूटर को एक ही वाई-फ़ाई से कनेक्ट करें। Windows पर AirMic खोलें और पेयरिंग का QR कोड स्कैन करें।</string>
+    <string name="pair_help">एक ही वाई-फ़ाई से जुड़ें या यूएसबी टेदरिंग इस्तेमाल करें। Windows पर AirMic Studio खोलें, फिर कंप्यूटर खोजें या पेयरिंग का QR कोड स्कैन करें।</string>
     <string name="ready_help">माइक की सेटिंग देख लें। फिर आवाज़ भेजने के लिए “माइक चालू करें” पर टैप करें।</string>
     <string name="connecting_help">माइक चालू करने से पहले कंप्यूटर की पहचान की पुष्टि हो रही है।</string>
     <string name="muted_help">अभी कंप्यूटर पर आपकी आवाज़ नहीं जा रही है। फिर से भेजने के लिए “अनम्यूट करें” पर टैप करें।</string>
     <string name="live_help">नीचे माइक की सेटिंग बदल सकते हैं। फ़ोन लॉक करने पर भी आवाज़ जाती रहेगी।</string>
-    <string name="local_wifi">लोकल वाई-फ़ाई</string>
+    <string name="local_wifi">लोकल नेटवर्क</string>
     <string name="pc_address">कंप्यूटर / %1$s</string>
     <string name="start_mic">माइक चालू करें</string>
     <string name="scan">पेयरिंग का QR कोड स्कैन करें</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">आवाज़ भेजने के लिए माइक के इस्तेमाल की अनुमति दें।</string>
     <string name="scan_frame">पूरा कोड फ़्रेम के अंदर रखें।</string>
     <string name="camera_unavailable">कैमरा उपलब्ध नहीं है। कैमरे का इस्तेमाल कर रहे दूसरे ऐप बंद करके फिर कोशिश करें।</string>
-    <string name="wrong_qr">Windows पर AirMic में दिख रहा पेयरिंग का QR कोड स्कैन करें।</string>
+    <string name="wrong_qr">Windows पर AirMic Studio में दिख रहा पेयरिंग का QR कोड स्कैन करें।</string>
     <string name="phone_mic">फ़ोन का माइक</string>
     <string name="system_mic">Android का डिफ़ॉल्ट माइक</string>
     <string name="bt_headset">ब्लूटूथ हेडसेट</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">कंप्यूटर से कनेक्ट हो रहा है</string>
     <string name="notification_muted">माइक म्यूट है</string>
     <string name="notification_channel">माइक</string>
-    <string name="start_error">शुरू करने से पहले AirMic खुला रखें और माइक के इस्तेमाल की अनुमति दें।</string>
+    <string name="start_error">शुरू करने से पहले AirMic Studio खुला रखें और माइक के इस्तेमाल की अनुमति दें।</string>
     <string name="stalled">कनेक्शन अटक गया है। वाई-फ़ाई जाँचें और दोबारा कनेक्ट करें।</string>
     <string name="lost">कनेक्शन टूट गया है। वाई-फ़ाई जाँचें और दोबारा कनेक्ट करें।</string>
     <string name="verify_error">कंप्यूटर की पहचान की पुष्टि नहीं हो सकी। अभी दिख रहा पेयरिंग का QR कोड दोबारा स्कैन करें।</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">हेडसेट का माइक</string>
     <string name="fallback_input">%1$s (विकल्प के तौर पर)</string>
     <string name="wide">दूर से भी आवाज़ लेता है</string>
+    <string name="app_stereo">ऐप इनपुट · स्टीरियो · %1$s</string>
+    <string name="app_mono">ऐप इनपुट · दोनों चैनलों पर मोनो · %1$s</string>
+    <string name="find_pc">कंप्यूटर खोजें</string>
+    <string name="usb_setup">यूएसबी सेट अप करें</string>
+    <string name="usb_help">फ़ोन और कंप्यूटर को यूएसबी डेटा केबल से जोड़ें। Android की सेटिंग में यूएसबी टेदरिंग चालू करें। कंप्यूटर आपके फ़ोन का मोबाइल डेटा इस्तेमाल कर सकता है। Windows पर AirMic Studio में यूएसबी नेटवर्क चुनें और फ़ोन को पेयर करें।</string>
+    <string name="open_settings">सेटिंग खोलें</string>
+    <string name="keep_screen">स्ट्रीमिंग के दौरान स्क्रीन चालू रखें</string>
+    <string name="pc_noise">कंप्यूटर पर शोर कम करें</string>
+    <string name="checking_noise">कंप्यूटर पर शोर कम करने की सेटिंग जाँची जा रही है…</string>
+    <string name="noise_unavailable">कंप्यूटर पर शोर कम करने की सेटिंग की पुष्टि नहीं हुई। फिर कोशिश करने के लिए माइक की सेटिंग दोबारा खोलें।</string>
+    <string name="find_instruction">Windows पर AirMic Studio में “कंप्यूटर खोजें” चुनें। फिर नीचे वही आईडी चुनें।</string>
+    <string name="find_empty">कंप्यूटर नहीं मिला। दोनों डिवाइस पर फिर से खोजें या क्यूआर कोड स्कैन करें।</string>
+    <string name="pin_instruction">कंप्यूटर की स्क्रीन से आईडी मिलाएँ और वहाँ दिख रहा 8 अंकों का पिन डालें।</string>
+    <string name="pin_error">कनेक्शन नहीं हुआ। आईडी और पिन जाँचें और दोबारा खोजें।</string>
 </resources>

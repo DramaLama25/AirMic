@@ -4,12 +4,12 @@
     <string name="connecting">Подключение…</string>
     <string name="muted">Звук выключен</string>
     <string name="live">Микрофон включён</string>
-    <string name="pair_help">Подключите телефон к той же сети Wi-Fi, что и ПК. Откройте AirMic в Windows и отсканируйте QR-код для подключения.</string>
+    <string name="pair_help">Подключите телефон и ПК к одной сети Wi-Fi или включите USB-модем. Откройте AirMic Studio в Windows, затем найдите ПК или отсканируйте QR-код для подключения.</string>
     <string name="ready_help">Проверьте настройки и включите микрофон для передачи звука.</string>
     <string name="connecting_help">Проверяем ПК перед включением микрофона.</string>
     <string name="muted_help">Передаётся тишина. Нажмите «Включить звук», чтобы продолжить.</string>
     <string name="live_help">Настройте микрофон ниже. Передача звука продолжится и при заблокированном экране.</string>
-    <string name="local_wifi">Локальная сеть Wi-Fi</string>
+    <string name="local_wifi">Локальная сеть</string>
     <string name="pc_address">ПК / %1$s</string>
     <string name="start_mic">Включить микрофон</string>
     <string name="scan">Сканировать QR-код</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">Разрешите доступ к микрофону для передачи звука.</string>
     <string name="scan_frame">Поместите QR-код целиком в рамку.</string>
     <string name="camera_unavailable">Камера недоступна. Закройте другие приложения, использующие камеру, и повторите попытку.</string>
-    <string name="wrong_qr">Отсканируйте QR-код для подключения из AirMic в Windows.</string>
+    <string name="wrong_qr">Отсканируйте QR-код для подключения из AirMic Studio в Windows.</string>
     <string name="phone_mic">Микрофон телефона</string>
     <string name="system_mic">По умолчанию в Android</string>
     <string name="bt_headset">Гарнитура Bluetooth</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">Подключение к ПК</string>
     <string name="notification_muted">Микрофон отключён</string>
     <string name="notification_channel">Микрофон</string>
-    <string name="start_error">Перед запуском оставьте AirMic открытым и разрешите доступ к микрофону.</string>
+    <string name="start_error">Перед запуском оставьте AirMic Studio открытым и разрешите доступ к микрофону.</string>
     <string name="stalled">Соединение зависло. Проверьте Wi-Fi и подключитесь заново.</string>
     <string name="lost">Соединение потеряно. Проверьте Wi-Fi и подключитесь заново.</string>
     <string name="verify_error">Не удалось проверить ПК. Снова отсканируйте текущий QR-код для подключения.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">Микрофон гарнитуры</string>
     <string name="fallback_input">%1$s (резервный)</string>
     <string name="wide">Широкий угол захвата</string>
+    <string name="app_stereo">Вход приложения · Стерео · %1$s</string>
+    <string name="app_mono">Вход приложения · Моно в обоих каналах · %1$s</string>
+    <string name="find_pc">Найти ПК</string>
+    <string name="usb_setup">Настроить подключение по USB</string>
+    <string name="usb_help">Соедините телефон и ПК USB-кабелем с поддержкой передачи данных. В настройках Android включите USB-модем. Компьютер может расходовать мобильный трафик. В AirMic Studio на ПК выберите сеть USB и подключите телефон.</string>
+    <string name="open_settings">Открыть настройки</string>
+    <string name="keep_screen">Не выключать экран во время передачи звука</string>
+    <string name="pc_noise">Шумоподавление на ПК</string>
+    <string name="checking_noise">Проверяем настройки шумоподавления на ПК…</string>
+    <string name="noise_unavailable">Не удалось проверить шумоподавление на ПК. Чтобы повторить попытку, заново откройте настройки микрофона.</string>
+    <string name="find_instruction">В AirMic Studio на компьютере нажмите «Найти ПК» и выберите здесь такой же код.</string>
+    <string name="find_empty">Компьютер не найден. Повторите поиск на обоих устройствах или отсканируйте QR-код.</string>
+    <string name="pin_instruction">Убедитесь, что на компьютере тот же код, и введите восьмизначный PIN с его экрана.</string>
+    <string name="pin_error">Не удалось подключиться. Проверьте код и PIN, затем повторите поиск.</string>
 </resources>

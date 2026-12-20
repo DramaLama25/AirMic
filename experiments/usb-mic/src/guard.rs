@@ -9,9 +9,62 @@ use windows_sys::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, NO_ERROR};
 use windows_sys::Win32::NetworkManagement::IpHelper::{GetTcpTable2, MIB_TCPROW2, MIB_TCPTABLE2};
 
 pub struct Guard<D> {
-    pub device: D,
-    pub listener: u16,
+    device: D,
+    listener: u16,
+    configuration: Vec<u8>,
     pub worker: OnceLock<ThreadId>,
+}
+
+impl<D: UsbDevice> Guard<D> {
+    pub fn new(device: D, listener: u16) -> Result<Self, String> {
+        let mut configuration = device.configuration_descriptor();
+        studio_format(&mut configuration)?;
+        Ok(Self {
+            device,
+            listener,
+            configuration,
+            worker: OnceLock::new(),
+        })
+    }
+}
+
+// usbip-audio's UAC2 implementation transfers whole 4-byte subslots but only
+// advertises 24-bit PCM. Validate its capture-only layout before attachment.
+// Sending float bits to an integer endpoint could produce loud digital noise.
+fn studio_format(mut bytes: &mut [u8]) -> Result<(), String> {
+    let mut found = [0; 4];
+    while let Some(&size) = bytes.first() {
+        if size < 2 || size as usize > bytes.len() {
+            return Err("Malformed USB configuration descriptor".into());
+        }
+        let (descriptor, rest) = bytes.split_at_mut(size as usize);
+        match descriptor {
+            // A microphone terminal can trigger extra Windows speech processing.
+            // Keep the stereo line input treatment used by the voice receiver.
+            [17, 0x24, 2, 4, 1, 2, _, _, 2, 3, 0, 0, 0, ..] => {
+                descriptor[4..6].copy_from_slice(&0x0603u16.to_le_bytes());
+                found[0] += 1;
+            }
+            // AS_GENERAL, capture terminal 5, Type I, PCM, front left/right.
+            [16, 0x24, 1, 5, 0, 1, 1, 0, 0, 0, 2, 3, 0, 0, 0, _] => {
+                // Keep signed PCM. Windows may omit a Float32-only endpoint.
+                found[1] += 1;
+            }
+            [6, 0x24, 2, 1, 4, 24] => {
+                descriptor[5] = 32; // FORMAT_TYPE_I, 4-byte subslot, 32 valid bits
+                found[2] += 1;
+            }
+            // Six stereo frames per high-speed USB microframe.
+            [7, 5, 0x82, 0x0d, 48, 0, 1] => found[3] += 1,
+            [7, 5, ..] => return Err("Unexpected USB endpoint".into()),
+            _ => {}
+        }
+        bytes = rest;
+    }
+    if found != [1; 4] {
+        return Err("Unexpected USB layout for 48 kHz stereo PCM32".into());
+    }
+    Ok(())
 }
 
 // Windows owns both ends of this local connection. The client end is the
@@ -70,24 +123,7 @@ impl<D: UsbDevice> UsbDevice for Guard<D> {
         self.device.device_descriptor()
     }
     fn configuration_descriptor(&self) -> Vec<u8> {
-        // The source is already processed digital audio. A microphone terminal
-        // can trigger another Windows speech-enhancement pass in shared mode.
-        // Use the line connector terminal so a call can get the unmodified mix.
-        let mut bytes = self.device.configuration_descriptor();
-        let mut offset = 0;
-        while offset + 6 <= bytes.len() {
-            let size = usize::from(bytes[offset]);
-            if size < 2 {
-                break;
-            }
-            if bytes[offset..offset + 3] == [17, 0x24, 0x02]
-                && bytes[offset + 4..offset + 6] == [1, 2]
-            {
-                bytes[offset + 4..offset + 6].copy_from_slice(&0x0603u16.to_le_bytes());
-            }
-            offset += size;
-        }
-        bytes
+        self.configuration.clone()
     }
     fn control(&self, s: Setup, data: &[u8]) -> Result<Vec<u8>, i32> {
         let worker = thread::current().id();

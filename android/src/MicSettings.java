@@ -14,21 +14,22 @@ final class MicSettings {
     final boolean automatic;
 
     MicSettings(int mode, boolean automatic, int db) {
-        this.mode = mode >= 0 && mode < NAMES.length ? mode : HANDS_FREE;
+        this.mode = mode >= 0 && mode < NAMES.length ? mode : NATURAL;
         this.automatic = automatic;
         this.db = Math.max(0, Math.min(30, db));
     }
 
     static MicSettings preset(int mode) {
-        return mode == STANDARD ? new MicSettings(STANDARD, false, 0)
-                                : new MicSettings(mode, true, 24);
+        return mode == HANDS_FREE ? new MicSettings(mode, true, 24)
+                                  : new MicSettings(mode, false, 0);
     }
 
     static MicSettings load(Context context) {
         if (active == null) {
             SharedPreferences p = context.getSharedPreferences("mic", Context.MODE_PRIVATE);
-            active = new MicSettings(p.getInt("mode", HANDS_FREE),
-                    p.getBoolean("auto", true), p.getInt("db", 24));
+            MicSettings defaults = preset(p.getInt("mode", NATURAL));
+            active = new MicSettings(defaults.mode, p.getBoolean("auto", defaults.automatic),
+                    p.getInt("db", defaults.db));
         }
         return active;
     }

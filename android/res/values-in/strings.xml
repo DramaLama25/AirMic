@@ -4,12 +4,12 @@
     <string name="connecting">Menghubungkan…</string>
     <string name="muted">Dibisukan</string>
     <string name="live">Mikrofon aktif</string>
-    <string name="pair_help">Hubungkan ponsel dan PC ke jaringan Wi-Fi yang sama. Buka AirMic di Windows dan pindai kode QR penyandingan.</string>
+    <string name="pair_help">Gunakan jaringan Wi-Fi yang sama atau tethering USB. Buka AirMic Studio di Windows, lalu cari PC atau pindai kode QR penyandingan.</string>
     <string name="ready_help">Periksa setelan, lalu aktifkan mikrofon untuk mengirim audio.</string>
     <string name="connecting_help">Memverifikasi PC sebelum mengaktifkan mikrofon.</string>
     <string name="muted_help">Suara dibisukan. Ketuk Bunyikan untuk melanjutkan.</string>
     <string name="live_help">Sesuaikan mikrofon di bawah. Audio tetap dikirim saat layar ponsel terkunci.</string>
-    <string name="local_wifi">Wi-Fi lokal</string>
+    <string name="local_wifi">Jaringan lokal</string>
     <string name="pc_address">PC / %1$s</string>
     <string name="start_mic">Aktifkan mikrofon</string>
     <string name="scan">Pindai QR penyandingan</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">Izinkan akses mikrofon untuk mengirim audio.</string>
     <string name="scan_frame">Pastikan seluruh kode masuk dalam bingkai.</string>
     <string name="camera_unavailable">Kamera tidak tersedia. Tutup aplikasi lain yang menggunakan kamera dan coba lagi.</string>
-    <string name="wrong_qr">Gunakan QR penyandingan dari AirMic di Windows.</string>
+    <string name="wrong_qr">Gunakan QR penyandingan dari AirMic Studio di Windows.</string>
     <string name="phone_mic">Mikrofon ponsel</string>
     <string name="system_mic">Default Android</string>
     <string name="bt_headset">Headset Bluetooth</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">Menghubungkan ke PC</string>
     <string name="notification_muted">Mikrofon dibisukan</string>
     <string name="notification_channel">Mikrofon</string>
-    <string name="start_error">Biarkan AirMic terbuka dan izinkan akses mikrofon sebelum memulai.</string>
+    <string name="start_error">Biarkan AirMic Studio terbuka dan izinkan akses mikrofon sebelum memulai.</string>
     <string name="stalled">Koneksi macet. Periksa Wi-Fi dan hubungkan kembali.</string>
     <string name="lost">Koneksi terputus. Periksa Wi-Fi dan hubungkan kembali.</string>
     <string name="verify_error">PC tidak dapat diverifikasi. Pindai ulang QR penyandingan yang sedang ditampilkan.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">Mikrofon headset</string>
     <string name="fallback_input">%1$s (cadangan)</string>
     <string name="wide">Jangkauan lebar</string>
+    <string name="app_stereo">Input aplikasi · Stereo · %1$s</string>
+    <string name="app_mono">Input aplikasi · Mono di kedua kanal · %1$s</string>
+    <string name="find_pc">Cari PC</string>
+    <string name="usb_setup">Siapkan USB</string>
+    <string name="usb_help">Sambungkan ponsel ke PC dengan kabel data USB. Aktifkan tethering USB di setelan Android. PC bisa menggunakan data seluler ponsel. Pilih jaringan USB di AirMic Studio di Windows, lalu sambungkan ponsel.</string>
+    <string name="open_settings">Buka setelan</string>
+    <string name="keep_screen">Biarkan layar menyala saat streaming</string>
+    <string name="pc_noise">Peredam bising di PC</string>
+    <string name="checking_noise">Memeriksa setelan peredam bising di PC…</string>
+    <string name="noise_unavailable">Setelan peredam bising di PC belum bisa dikonfirmasi. Buka lagi setelan mikrofon untuk mencoba kembali.</string>
+    <string name="find_instruction">Pilih “Cari PC” di AirMic Studio untuk Windows, lalu pilih ID yang sama di bawah.</string>
+    <string name="find_empty">PC tidak ditemukan. Coba cari lagi di kedua perangkat atau pindai kode QR.</string>
+    <string name="pin_instruction">Pastikan ID ini sama dengan yang muncul di PC, lalu masukkan PIN 8 digit dari PC.</string>
+    <string name="pin_error">Gagal menyandingkan. Periksa ID dan PIN, lalu cari lagi.</string>
 </resources>

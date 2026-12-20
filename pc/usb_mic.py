@@ -6,9 +6,11 @@ import subprocess
 import threading
 import time
 
+from endpoint import studio_present
+
 
 HELPER = Path(__file__).with_name("airmic-usb.exe")
-SILENCE = bytes(480 * 2)  # 10 ms of 48 kHz mono PCM16, the helper's wire format.
+SILENCE = bytes(480 * 2 * 4)  # 10 ms of 48 kHz stereo Float32 LE.
 START_TIMEOUT = 30
 DETACH_TIMEOUT = 5
 WRITE_TIMEOUT = 2
@@ -17,6 +19,16 @@ WRITE_TIMEOUT = 2
 def available():
     base = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
     return bool(base) and HELPER.is_file() and (Path(base) / "USBip" / "usbip.exe").is_file()
+
+
+def ready_port(hello):
+    """Reject the mono PCM16 helper before writing any Float32 samples."""
+    command, _, rest = hello.rstrip(b"\r\n").partition(b" ")
+    value, _, encoding = rest.partition(b" ")
+    if (hello.endswith(b"\n") and command == b"READY" and encoding == b"F32LE2/2"
+            and value.isdigit() and int(value) <= 255):
+        return int(value)
+    return None
 
 
 def _spawn():
@@ -38,6 +50,7 @@ class UsbMic:
         self.error = ""
         self._stop = threading.Event()
         self._closed = False
+        self._attached = False
         self._wake = threading.Event()
         self._frames = deque(maxlen=6)
         self._generation = object()
@@ -58,6 +71,10 @@ class UsbMic:
         """Receiver listener. Never perform pipe I/O on the phone thread."""
         generation = self._generation
         if self.state != "ready" or self._stop.is_set() or self.receiver.controls.muted:
+            return
+        # A partial block would permanently shift the helper stream.
+        if len(block) != len(SILENCE):
+            self.silence()
             return
         # A deque drops the oldest block on overflow. Keep the phone's start
         # time so a quick reconnect from the same IP cannot replay old speech.
@@ -89,13 +106,16 @@ class UsbMic:
         """Read the attach acknowledgement and stream post-filter PCM."""
         try:
             hello = child.stdout.readline(64)
-            command, _, value = hello.rstrip(b"\r\n").partition(b" ")
-            # The helper returns the USB/IP client's u8 device index, not its TCP port.
-            if (not hello.endswith(b"\n") or command != b"READY" or
-                    not value.isdigit() or int(value) > 255):
+            if ready_port(hello) is None:
                 return
             if self._stop.is_set():
                 return
+            self._attached = True
+            # A USB control request proves enumeration began. Wait for
+            # Windows to actually expose a recording device before "ready".
+            while not studio_present():
+                if self._stop.wait(.2):
+                    return
             generation = self._generation
             session = None
             self.state = "ready"
@@ -111,7 +131,7 @@ class UsbMic:
                 current = receiver.started if live else None
                 latest = self._generation
                 if generation is not latest or (session is not None and current != session):
-                    self._write(child.stdin, SILENCE)
+                    self._write(child.stdin, b"R" + SILENCE)
                 generation = latest
                 session = current
                 if frame is None:
@@ -123,8 +143,8 @@ class UsbMic:
                 if (token is generation is self._generation and started == session == receiver.started
                         and time.monotonic() - received < .1 and receiver.peer
                         and not receiver.closed and not receiver.controls.muted and not self._stop.is_set()):
-                    self._write(child.stdin, block)
-            self._write(child.stdin, SILENCE)
+                    self._write(child.stdin, b"F" + block)
+            self._write(child.stdin, b"R" + SILENCE)
         except (OSError, ValueError):
             # A closed pipe or helper exit is reported once by the supervisor.
             pass
@@ -159,7 +179,8 @@ class UsbMic:
                         now = time.monotonic()
                         writing = self._writing_since
                         if self.state == "starting" and now >= deadline:
-                            timeout_error = "Timed out waiting for the USB helper to send READY."
+                            timeout_error = ("Timed out waiting for the AirMic Studio recording input."
+                                             if self._attached else "Timed out waiting for the USB helper to send READY.")
                             break
                         if writing is not None and now - writing > WRITE_TIMEOUT:
                             timeout_error = "Timed out sending audio to the USB helper."
@@ -187,7 +208,7 @@ class UsbMic:
                 if timeout_error:
                     self.error = timeout_error
                 elif self.state == "starting":
-                    self.error = "Missing or invalid READY response from the USB helper."
+                    self.error = "Missing or invalid READY response. Use the AirMic Studio Float32 USB helper."
                 else:
                     self.error = "USB helper stopped unexpectedly."
             self.state = "closed" if self._closed else "failed"

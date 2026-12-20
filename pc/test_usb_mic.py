@@ -1,8 +1,10 @@
 """Exercise the USB bridge with a fake subprocess. No driver, network or audio devices."""
 from collections import deque
-from io import BytesIO
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -13,6 +15,9 @@ import unittest
 from unittest.mock import patch
 
 import usb_mic
+import test_usb_hardware as hardware
+
+VOICE = struct.pack("<ff", 2 ** -17, -(2 ** -19)) * 480
 
 
 def fake_helper(mode, path):
@@ -24,14 +29,19 @@ def fake_helper(mode, path):
     if mode == "bad":
         print("READY invalid", flush=True)
         return 1
-    if mode == "stall":
+    if mode == "legacy":
         print("READY 1", flush=True)
+        return 0 if not sys.stdin.buffer.read() else 1
+    if mode == "stall":
+        print("READY 1 F32LE2/2", flush=True)
         time.sleep(15)  # Deliberately leave the pipe full until the supervisor intervenes.
         return 2
     with open(path, "wb", buffering=0) as output:
-        print("READY 1", flush=True)
-        while data := sys.stdin.buffer.read(960):
-            output.write(data)
+        print("READY 1 F32LE2/2", flush=True)
+        while packet := sys.stdin.buffer.read(3841):
+            if packet[:1] not in (b"F", b"R") or len(packet) != 3841:
+                return 4
+            output.write(packet)
             if mode == "crash":
                 print("device gone", file=sys.stderr)
                 return 3
@@ -42,6 +52,7 @@ class UsbMicTests(unittest.TestCase):
     def setUp(self):
         self.folder = self.enterContext(tempfile.TemporaryDirectory())
         self.capture = Path(self.folder) / "synthetic.pcm"
+        self.present = self.enterContext(patch.object(usb_mic, "studio_present", return_value=True))
         self.wav = object()
         self.receiver = SimpleNamespace(controls=SimpleNamespace(muted=False),
                                         peer="test", started=1, closed=False,
@@ -87,23 +98,24 @@ class UsbMicTests(unittest.TestCase):
                 spawn.assert_not_called()
                 self.assertEqual(self.receiver.listeners, {self.wav})
 
-    def test_pcm_mute_disconnect_reconnect_and_eof(self):
+    def test_stereo_float_mute_disconnect_reconnect_and_eof(self):
         bridge = self.start()
-        voice = b"\x01\x02" * 480
-        silence = bytes(960)
+        voice = VOICE
+        silence = bytes(3840)
+        self.assertEqual(usb_mic.SILENCE, silence)
         self.wait(lambda: bridge.state == "ready")
         self.assertIn(bridge, self.receiver.listeners)
         bridge.put_nowait(voice)
-        self.wait(lambda: self.capture.read_bytes() == voice)
+        self.wait(lambda: self.capture.read_bytes() == b"F" + voice)
         self.receiver.controls.muted = True
         bridge.silence()
-        bridge.put_nowait(b"\x77" * 960)
-        self.wait(lambda: self.capture.read_bytes().endswith(silence))
+        bridge.put_nowait(b"\x77" * 3840)
+        self.wait(lambda: self.capture.read_bytes().endswith(b"R" + silence))
         self.receiver.controls.muted = False
         bridge.put_nowait(voice)
         self.wait(lambda: self.capture.read_bytes().endswith(voice))
         self.receiver.peer = None
-        self.wait(lambda: self.capture.read_bytes().endswith(silence))
+        self.wait(lambda: self.capture.read_bytes().endswith(b"R" + silence))
         self.receiver.started = 2
         self.receiver.peer = "test"
         bridge.put_nowait(voice)
@@ -115,12 +127,55 @@ class UsbMicTests(unittest.TestCase):
         data = self.capture.read_bytes()
         self.assertNotIn(b"\x77", data)
         self.assertEqual(data.count(voice), 3)
-        self.assertTrue(data.endswith(silence))
+        self.assertTrue(data.endswith(b"R" + silence))
+
+    def test_malformed_block_cannot_shift_stereo_alignment(self):
+        bridge = self.start()
+        self.wait(lambda: bridge.state == "ready")
+        for bad in (bytes(960), VOICE[:-4], VOICE + VOICE):
+            bridge.put_nowait(bad)
+        bridge.put_nowait(VOICE)
+        self.wait(lambda: self.capture.read_bytes().endswith(VOICE))
+        data = self.capture.read_bytes()
+        self.assertEqual(len(data) % 3841, 0)
+        self.assertEqual(data[-3841:], b"F" + VOICE)
+        self.assertEqual(data[:-3841], (b"R" + usb_mic.SILENCE) * (len(data)//3841 - 1))
+
+    def test_wait_for_recording_input_and_distinguish_silence_from_flush(self):
+        self.present.return_value = False
+        bridge = self.start()
+        self.wait(lambda: self.present.called)
+        self.assertEqual("starting", bridge.state)
+        self.present.return_value = True
+        self.wait(lambda: bridge.state == "ready")
+        bridge.put_nowait(usb_mic.SILENCE)
+        self.wait(lambda: self.capture.read_bytes() == b"F" + usb_mic.SILENCE)
+        bridge.silence()
+        self.wait(lambda: self.capture.read_bytes().endswith(b"R" + usb_mic.SILENCE))
+
+    def test_no_windows_input(self):
+        self.present.return_value = False
+        with patch.object(usb_mic, "START_TIMEOUT", 1):
+            bridge = self.start()
+            self.wait(lambda: bridge.state == "failed")
+        self.assertIn("recording input", bridge.error)
+        self.assertEqual(self.child.returncode, 0)
+
+    def test_float_helper_required_before_sending_samples(self):
+        self.assertEqual(usb_mic.ready_port(b"READY 0 F32LE2/2\n"), 0)
+        self.assertEqual(usb_mic.ready_port(b"READY 255 F32LE2/2\r\n"), 255)
+        for hello in (b"READY 1 F32LE2\n", b"READY 256 F32LE2/2\n", b"READY 1 F32LE2/2", b"READY 1 F32LE1\n",
+                      b"READY -1 F32LE2/2\n", b"READY 1\n"):
+            self.assertIsNone(usb_mic.ready_port(hello))
+        bridge = self.start("legacy")
+        self.wait(lambda: bridge.state == "failed")
+        self.assertIn("Float32", bridge.error)
+        self.assertEqual(self.child.returncode, 0)
 
     def test_timeout_sends_eof_before_termination(self):
         with patch.object(usb_mic, "START_TIMEOUT", .15):
             bridge = self.start("wait")
-            bridge.put_nowait(b"\x42" * 960)
+            bridge.put_nowait(VOICE)
             self.wait(lambda: bridge.state == "failed")
         self.assertEqual(self.child.returncode, 0)
         self.assertIn("timed out", bridge.error.lower())
@@ -130,7 +185,7 @@ class UsbMicTests(unittest.TestCase):
         # Force a switch exactly as the pump takes its next queued frame.
         # The receiver and the pipe writer are separate threads in the app.
         receiver = self.receiver
-        voice = b"\x01\x02" * 480
+        voice = VOICE
         with patch.object(usb_mic, "available", return_value=False):
             bridge = usb_mic.UsbMic(receiver)
 
@@ -146,10 +201,10 @@ class UsbMicTests(unittest.TestCase):
 
         bridge._frames = Reconnect(maxlen=6)
         with self.capture.open("wb") as stream:
-            child = SimpleNamespace(stdin=stream, stdout=BytesIO(b"READY 1\n"))
+            child = SimpleNamespace(stdin=stream, stdout=BytesIO(b"READY 1 F32LE2/2\n"))
             bridge._pump(child, threading.Event())
         data = self.capture.read_bytes()
-        self.assertTrue(data.startswith(usb_mic.SILENCE + voice))
+        self.assertTrue(data.startswith(b"R" + usb_mic.SILENCE + b"F" + voice))
         self.assertEqual(data.count(voice), 1)
         self.assertTrue(data.endswith(usb_mic.SILENCE))
 
@@ -159,7 +214,7 @@ class UsbMicTests(unittest.TestCase):
             self.wait(lambda: bridge.state == "ready")
 
             def feed():
-                bridge.put_nowait(b"\x02" * 960)
+                bridge.put_nowait(VOICE)
                 return bridge.state == "failed"
 
             self.wait(feed)
@@ -170,7 +225,7 @@ class UsbMicTests(unittest.TestCase):
     def test_cancel_before_ready(self):
         bridge = self.start("wait")
         self.wait(lambda: hasattr(self, "child"))
-        bridge.put_nowait(b"\x42" * 960)
+        bridge.put_nowait(VOICE)
         bridge.close()
         self.assertEqual(self.receiver.listeners, {self.wav})
         self.wait(lambda: bridge.state == "closed")
@@ -192,10 +247,43 @@ class UsbMicTests(unittest.TestCase):
     def test_helper_exits_during_stream(self):
         bridge = self.start("crash")
         self.wait(lambda: bridge.state == "ready")
-        bridge.put_nowait(b"\x03" * 960)
+        bridge.put_nowait(VOICE)
         self.wait(lambda: bridge.state == "failed")
         self.assertIn("device gone", bridge.error)
         self.assertEqual(self.receiver.listeners, {self.wav})
+
+
+class StereoValidationTests(unittest.TestCase):
+    """Verify the manual test's analyzer using memory buffers only."""
+
+    def test_sub_pcm16_stereo_and_exact_native_bits(self):
+        pair = (1000, 1500)
+        reference = hardware.tone(pair, 2 ** -17)
+        self.assertEqual(len(reference), 3840)
+        with redirect_stdout(StringIO()):
+            hardware.check_stereo(reference * 50, pair, reference, False, "shared")
+            pcm = b"".join(struct.pack("<i", round(x * 2**31))
+                           for x, in struct.iter_unpack("<f", reference))
+            hardware.check_stereo(pcm * 50, pair, reference, True, "exact")
+            for frequencies in (pair[::-1], (1000, 1000), (0, 0)):
+                raw = hardware.tone(frequencies, 2 ** -17) * 50
+                with self.assertRaises(RuntimeError):
+                    hardware.check_stereo(raw, pair, reference, False, "wrong channels")
+            changed = bytearray(pcm)
+            changed[8] ^= 1  # Same spectral content, altered PCM32 LSB.
+            with self.assertRaisesRegex(RuntimeError, "bits changed"):
+                hardware.check_stereo(changed * 50, pair, reference, True, "rounded")
+
+    def test_studio_endpoint_required(self):
+        device = dict(index=2, max_input_channels=2, max_output_channels=0,
+                      default_samplerate=48000, name="Line (2- AirMic Studio)")
+        with (patch.object(hardware, "endpoints", return_value=[device]),
+              patch.object(hardware, "studio_present", return_value=True), redirect_stdout(StringIO())):
+            self.assertIs(hardware.wait_for_device(None, True, 1), device)
+            for name in ("Line (2- AirMic)", "Line (AirMic Studio Other)", "Other"):
+                device["name"] = name
+                with self.assertRaisesRegex(RuntimeError, "Refusing"):
+                    hardware.wait_for_device(None, True, 1)
 
 
 if __name__ == "__main__":

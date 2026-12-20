@@ -4,12 +4,12 @@
     <string name="connecting">جارٍ الاتصال…</string>
     <string name="muted">الصوت مكتوم</string>
     <string name="live">الميكروفون يعمل</string>
-    <string name="pair_help">وصّل هاتفك والكمبيوتر بشبكة Wi-Fi نفسها. افتح AirMic على Windows وامسح رمز QR للاقتران.</string>
+    <string name="pair_help">وصّل الجهازين بشبكة Wi-Fi نفسها أو استخدم مشاركة الإنترنت عبر USB. افتح AirMic Studio على Windows، ثم ابحث عن الكمبيوتر أو امسح رمز QR للاقتران.</string>
     <string name="ready_help">راجع إعدادات الميكروفون، ثم اضغط على «تشغيل الميكروفون» لإرسال الصوت.</string>
     <string name="connecting_help">نتحقّق من هوية الكمبيوتر قبل تشغيل الميكروفون.</string>
     <string name="muted_help">لا يصل صوتك إلى الكمبيوتر حاليًا. اضغط على «إلغاء الكتم» لاستئناف الإرسال.</string>
     <string name="live_help">يمكنك ضبط الميكروفون أدناه. يستمر إرسال الصوت حتى عند قفل الهاتف.</string>
-    <string name="local_wifi">شبكة Wi-Fi المحلية</string>
+    <string name="local_wifi">الشبكة المحلية</string>
     <string name="pc_address">الكمبيوتر / %1$s</string>
     <string name="start_mic">تشغيل الميكروفون</string>
     <string name="scan">مسح رمز QR للاقتران</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">اسمح باستخدام الميكروفون لإرسال الصوت.</string>
     <string name="scan_frame">تأكّد من ظهور الرمز بالكامل داخل الإطار.</string>
     <string name="camera_unavailable">الكاميرا غير متاحة. أغلق التطبيقات الأخرى التي تستخدمها ثم حاول مرة أخرى.</string>
-    <string name="wrong_qr">امسح رمز QR الخاص بالاقتران الظاهر في AirMic على Windows.</string>
+    <string name="wrong_qr">امسح رمز QR الخاص بالاقتران الظاهر في AirMic Studio على Windows.</string>
     <string name="phone_mic">ميكروفون الهاتف</string>
     <string name="system_mic">الميكروفون الافتراضي في Android</string>
     <string name="bt_headset">سمّاعة بلوتوث</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">جارٍ الاتصال بالكمبيوتر</string>
     <string name="notification_muted">صوت الميكروفون مكتوم</string>
     <string name="notification_channel">الميكروفون</string>
-    <string name="start_error">أبقِ AirMic مفتوحًا واسمح باستخدام الميكروفون قبل البدء.</string>
+    <string name="start_error">أبقِ AirMic Studio مفتوحًا واسمح باستخدام الميكروفون قبل البدء.</string>
     <string name="stalled">توقّف الاتصال عن الاستجابة. تحقّق من شبكة Wi-Fi وأعِد الاتصال.</string>
     <string name="lost">انقطع الاتصال. تحقّق من شبكة Wi-Fi وأعِد الاتصال.</string>
     <string name="verify_error">تعذّر التحقّق من هوية الكمبيوتر. أعِد مسح رمز QR للاقتران المعروض حاليًا.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">ميكروفون السمّاعة</string>
     <string name="fallback_input">\u2068%1$s\u2069 (بديل)</string>
     <string name="wide">التقاط واسع النطاق</string>
+    <string name="app_stereo">دخل التطبيق · ستيريو · %1$s</string>
+    <string name="app_mono">دخل التطبيق · صوت أحادي في القناتين · %1$s</string>
+    <string name="find_pc">البحث عن الكمبيوتر</string>
+    <string name="usb_setup">إعداد اتصال USB</string>
+    <string name="usb_help">وصّل الهاتف بالكمبيوتر بكابل USB يدعم نقل البيانات. فعّل مشاركة الإنترنت عبر USB في إعدادات Android. قد يستهلك الكمبيوتر بيانات الهاتف المحمول. اختر شبكة USB في AirMic Studio على Windows ثم أقرِن الهاتف.</string>
+    <string name="open_settings">فتح الإعدادات</string>
+    <string name="keep_screen">إبقاء الشاشة مضاءة أثناء البث</string>
+    <string name="pc_noise">تقليل الضوضاء على الكمبيوتر</string>
+    <string name="checking_noise">جارٍ التحقق من إعداد تقليل الضوضاء على الكمبيوتر…</string>
+    <string name="noise_unavailable">تعذّر تأكيد إعداد تقليل الضوضاء على الكمبيوتر. افتح إعدادات الميكروفون مرة أخرى لإعادة المحاولة.</string>
+    <string name="find_instruction">اختر «البحث عن الكمبيوتر» في AirMic Studio على Windows، ثم اختر المعرّف المطابق أدناه.</string>
+    <string name="find_empty">لم نعثر على الكمبيوتر. أعد البحث على الجهازين أو امسح رمز QR.</string>
+    <string name="pin_instruction">تأكد من تطابق المعرّف مع ما يظهر على الكمبيوتر، ثم أدخل الرمز المكوّن من 8 أرقام.</string>
+    <string name="pin_error">تعذّر الإقران. تحقّق من المعرّف والرمز ثم أعد البحث.</string>
 </resources>

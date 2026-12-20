@@ -2,7 +2,8 @@
 param(
     [string]$Python = 'python',
     [string]$Apk = "$PSScriptRoot\AirMic.apk",
-    [string]$UsbHelper = ''
+    [string]$UsbHelper = '',
+    [string]$DenoiseHelper = ''
 )
 $ErrorActionPreference = 'Stop'
 $usbArgs = @()
@@ -12,6 +13,16 @@ if ($UsbHelper) {
         throw 'Pass -UsbHelper with the path to the built airmic-usb.exe.'
     }
     $usbArgs = @('--add-binary', "$($helper.FullName):.")
+}
+if ($DenoiseHelper) {
+    $denoiser = Get-Item -LiteralPath $DenoiseHelper
+    if ($denoiser.PSIsContainer -or $denoiser.Name -ne 'airmic-denoise.exe') {
+        throw 'Pass -DenoiseHelper with the path to the built airmic-denoise.exe.'
+    }
+    if (!(Test-Path -LiteralPath "$PSScriptRoot\licenses\DeepFilterNet.txt" -PathType Leaf)) {
+        throw 'Generate pc\licenses\DeepFilterNet.txt using experiments\denoise\notices.py.'
+    }
+    $usbArgs += @('--add-binary', "$($denoiser.FullName):.")
 }
 Push-Location $PSScriptRoot
 try {

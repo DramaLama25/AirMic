@@ -8,12 +8,15 @@ try {
     & "$Jdk\bin\keytool.exe" -genkeypair -keystore "$build\dummy.p12" -storepass test-only -alias test -keyalg EC -validity 1 -dname CN=Test
     if ($LASTEXITCODE) {throw 'Could not generate test certificate.'}
     & "$Jdk\bin\javac.exe" -encoding UTF-8 -cp deps\zxing.jar -d $build src\Pairing.java test\ProtocolTest.java `
-        src\MicGain.java test\MicGainTest.java src\InputChoice.java src\SessionControls.java test\ControlTest.java
+        src\MicGain.java src\StudioPcm.java test\MicGainTest.java test\StudioPcmTest.java `
+        src\InputChoice.java src\SessionControls.java test\ControlTest.java
     if ($LASTEXITCODE) {throw 'Could not compile tests.'}
     & "$Jdk\bin\java.exe" -cp "$build;deps\zxing.jar" local.airmic.phone.ProtocolTest "$build\dummy.p12"
     if ($LASTEXITCODE) {throw 'Test failure.'}
     & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.MicGainTest
     if ($LASTEXITCODE) {throw 'Microphone level test failed.'}
+    & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.StudioPcmTest
+    if ($LASTEXITCODE) {throw 'Studio audio format test failed.'}
     & "$Jdk\bin\java.exe" -cp $build local.airmic.phone.ControlTest
     if ($LASTEXITCODE) {throw 'Microphone control test failed.'}
 } finally {

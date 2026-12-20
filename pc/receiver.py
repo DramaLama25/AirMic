@@ -22,10 +22,19 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from audio import Controls, Filters, Playback, SILENCE
+from audio import Controls, Filters, Playback, RATE, SILENCE
 
 PORT = 48765
 SHARE_SECONDS = 300
+DISCOVERY_PORT = 48767
+DISCOVERY_SECONDS = 90
+# WAVE_FORMAT_IEEE_FLOAT, 2 interleaved channels, 32 bits per sample.
+# WAVEFORMATEX includes cbSize. Non-PCM WAVE files include a fact chunk.
+# Lengths and sample count are unknown until this live stream ends.
+WAVE_HEADER = struct.pack(
+    "<4sI4s4sIHHIIHHH4sII4sI", b"RIFF", 0xffffffff, b"WAVE",
+    b"fmt ", 18, 3, 2, RATE, RATE * 8, 8, 32, 0,
+    b"fact", 4, 0xffffffff, b"data", 0xffffffff)
 PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "192.168.0.0/16", "172.16.0.0/12")]
 
 
@@ -112,8 +121,16 @@ class Phone(socketserver.BaseRequestHandler):
         self.request.settimeout(5)
         try:
             with app.tls.wrap_socket(self.request, server_side=True) as phone:
-                if not hmac.compare_digest(read_exact(phone, 33), (app.token + "\n").encode()):
+                auth = read_exact(phone, 33)
+                if auth.startswith(b"P"):
+                    phone.sendall(app.redeem(auth[1:]))
+                    return
+                if not hmac.compare_digest(auth[:32], app.token.encode()):
                     phone.sendall(b"N")
+                    return
+                if auth[32:] != b"\n":
+                    reply = app.remote_noise(auth[32:], read_exact(phone, 16))
+                    phone.sendall(reply)
                     return
                 # Authenticate first so a stale QR cannot claim the single
                 # live input. The six network slots also cover handshakes.
@@ -128,12 +145,17 @@ class Phone(socketserver.BaseRequestHandler):
                             app.phone = phone
                             app.started = time.monotonic()
                             app.peer = self.client_address[0]
-                        phone.sendall(b"Y")
+                            app.control_key = secrets.token_bytes(16)
+                            app.discovery = None
+                        # Explicit Float32 acknowledgement prevents a legacy
+                        # mono client from starting a stream with this format.
+                        phone.sendall(b"F" + app.control_key)
                         app.receive_audio(phone, filters)
                 finally:
                     try:
                         with app.audio_lock:
                             app.phone = app.peer = None
+                            app.control_key = None
                             app.clear_outputs()
                     finally:
                         # The next connection must work even if constructing
@@ -170,6 +192,22 @@ class WaveBuffer:
         return self.frames.popleft()[1]
 
 
+class Invitation:
+    """Short opt-in pairing window for phones without camera access."""
+    def __init__(self, pair):
+        # Announce the public certificate fingerprint only. Users compare
+        # the displayed suffix before entering a one-time PIN over pinned TLS.
+        public, _ = pair.rsplit("|", 1)
+        self.payload = public.encode("ascii")
+        self.tag = public[-12:].upper()
+        self.pin = f"{secrets.randbelow(100_000_000):08d}"
+        self.deadline = time.monotonic() + DISCOVERY_SECONDS
+        self.remaining = 5
+
+    def active(self):
+        return self.remaining > 0 and time.monotonic() < self.deadline
+
+
 class Web(BaseHTTPRequestHandler):
     timeout = 5
 
@@ -188,7 +226,7 @@ class Web(BaseHTTPRequestHandler):
             apk = Path(__file__).with_name("AirMic.apk").read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "application/vnd.android.package-archive")
-            self.send_header("Content-Disposition", 'attachment; filename="AirMic.apk"')
+            self.send_header("Content-Disposition", 'attachment; filename="AirMic-Studio.apk"')
             self.send_header("Content-Length", str(len(apk)))
             self.end_headers()
             self.wfile.write(apk)
@@ -200,9 +238,7 @@ class Web(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "audio/wav")
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        # 0xffffffff is used for unknown lengths in a non-seekable WAV stream.
-        self.wfile.write(struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 0xffffffff, b"WAVE",
-                                     b"fmt ", 16, 1, 1, 48000, 96000, 2, 16, b"data", 0xffffffff))
+        self.wfile.write(WAVE_HEADER)
         frames = WaveBuffer()
         with app.audio_lock:
             app.listeners.add(frames)
@@ -236,6 +272,8 @@ class Receiver:
         self.generation = 0
         self.tls, fingerprint = session_tls()
         self.token = secrets.token_hex(16)
+        self.control_key = None
+        self.discovery = None
         self.listeners = set()
         self.phone = self.peer = self.download = self.local = None
         self.closed = False
@@ -246,8 +284,57 @@ class Receiver:
         self.apk_port = port + 1 if 0 < port < 65535 else 0
         # This wire format is shared with Android Pairing.java. Localizing
         # separators, digits or the prefix would invalidate pairing.
-        self.pair = f"AirMic1|{address}|{self.port}|{fingerprint}|{self.token}"
+        self.pair = f"AirMic2|{address}|{self.port}|{fingerprint}|{self.token}"
         self.wave_path = "/" + secrets.token_urlsafe(18) + ".wav"
+
+    def remote_noise(self, command, key):
+        """Only the currently streaming phone gets this control key."""
+        with self.audio_lock:
+            if (self.closed or self.control_key is None or
+                    not hmac.compare_digest(key, self.control_key)):
+                return b"N"
+            if command in (b"0", b"1"):
+                self.controls.noise = command == b"1"
+            elif command != b"?":
+                return b"N"
+            return b"1" if self.controls.noise else b"0"
+
+    def discover(self):
+        with self.audio_lock:
+            if self.closed or self.peer:
+                return None
+            invite = self.discovery = Invitation(self.pair)
+        threading.Thread(target=self._announce, args=(invite,), daemon=True).start()
+        return invite
+
+    def _announce(self, invite):
+        # Bind to the interface selected by the user. No wildcard listener
+        # or permanent background broadcast. QR pairing stays available.
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as beacon:
+                beacon.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                beacon.bind((self.address, 0))
+                address = str(self.subnet.broadcast_address)
+                while self.discovery is invite and invite.active() and not self.closed:
+                    beacon.sendto(invite.payload, (address, DISCOVERY_PORT))
+                    time.sleep(1)
+        except OSError:
+            invite.remaining = 0
+
+    def cancel_discovery(self):
+        with self.audio_lock:
+            self.discovery = None
+
+    def redeem(self, value):
+        with self.audio_lock:
+            invite = self.discovery
+            if self.closed or self.peer or not invite or not invite.active():
+                return b"N"
+            invite.remaining -= 1
+            if not hmac.compare_digest(value, invite.pin.encode().ljust(32)):
+                return b"N"
+            self.discovery = None
+            return b"P" + self.token.encode()
 
     def clear_outputs(self):
         """Caller holds audio_lock. Flush USB and WAV queues together."""
@@ -266,26 +353,44 @@ class Receiver:
 
     def receive_audio(self, phone, filters):
         generation = self.generation
+        last_block = None
+        phone_silent = False
         while not self.closed:
             # Tag a block when its first bytes arrive. A mute transition
             # during a split read must invalidate the entire block.
             block = phone.recv(len(SILENCE))
             if not block:
                 return
+            started = time.monotonic()
             current = self.generation
             if len(block) < len(SILENCE):
                 block += read_exact(phone, len(SILENCE) - len(block))
+            now = time.monotonic()
+            # Clearing the output queues alone would leave speech in the
+            # denoiser and echo delay lines. Never play a stale split frame.
+            if now - started > Playback.MAX_GAP:
+                filters.reset()
+                last_block = None
+                continue
             if current != self.generation:
                 continue
-            if generation != current:
+            if generation != current or (last_block is not None and
+                                         started - last_block > Playback.MAX_GAP):
                 filters.reset()
                 generation = current
-            self.publish(filters.process(block), generation)
+            last_block = now
+            # Android mutes by sending all-zero input. Only flush on the
+            # transition. A filter may independently produce silent output.
+            silent = block == SILENCE
+            self.publish(filters.process(block), generation, flush=silent and not phone_silent)
+            phone_silent = silent
 
-    def publish(self, processed, generation):
+    def publish(self, processed, generation, flush=False):
         with self.audio_lock:
             if self.closed or generation != self.generation:
                 return
+            if flush:
+                self.clear_outputs()
             if self.controls.muted:
                 processed = SILENCE
             self.playback.push(processed)
@@ -302,6 +407,7 @@ class Receiver:
         return f"http://127.0.0.1:{self.local.server_port}{self.wave_path}"
 
     def share_apk(self):
+        self.cancel_discovery()
         self.stop_sharing()
         self.apk_path = "/" + secrets.token_urlsafe(16) + "/AirMic.apk"
         # A modal dialog or busy UI may delay the countdown's cleanup tick.
@@ -319,6 +425,7 @@ class Receiver:
     def close(self):
         with self.audio_lock:
             self.closed = True
+            self.discovery = None
             phone = self.phone
             self.clear_outputs()
         if phone:

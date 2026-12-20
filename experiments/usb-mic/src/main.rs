@@ -2,6 +2,8 @@
 //! Test VID/PID 1209:0002 is shared, NOT unique. Do not redistribute devices
 //! or binaries using these test IDs. https://pid.codes/1209/0002/
 mod audio;
+#[cfg(test)]
+mod capture_tests;
 mod guard;
 use audio::{Audio, BYTES};
 use guard::Guard;
@@ -27,15 +29,15 @@ fn config() -> Uac2Config {
     Uac2Config {
         vendor_id: 0x1209,
         product_id: 0x0002,
-        bcd_device: 0x0100,
+        bcd_device: 0x0101,
         manufacturer: "AirMic".into(),
-        product: "AirMic".into(),
-        serial: "AirMicLab02".into(),
-        sample_rate: 48000,
+        product: "AirMic Studio".into(),
+        serial: "AirMicStudioP32".into(),
+        sample_rate: audio::RATE,
         playback_channels: 0,
-        capture_channels: 1,
+        capture_channels: audio::CHANNELS,
         playback_name: None,
-        capture_name: Some("AirMic".into()),
+        capture_name: Some("AirMic Studio".into()),
         capture_connector: false,
     }
 }
@@ -60,11 +62,10 @@ fn main() -> Result<(), String> {
     }
     let audio = Arc::new(Audio::default());
     let server = Server::start(0, Arc::new(MonotonicClock::new())).map_err(|e| e.to_string())?;
-    let device = Arc::new(Guard {
-        device: Uac2Device::new(config(), audio.clone())?,
-        listener: server.port(),
-        worker: Default::default(),
-    });
+    let device = Arc::new(Guard::new(
+        Uac2Device::new(config(), audio.clone())?,
+        server.port(),
+    )?);
     server.add(BUS, device.clone());
     let res = Command::new(&cli)
         .creation_flags(HIDDEN)
@@ -102,18 +103,23 @@ fn main() -> Result<(), String> {
         }
         thread::sleep(Duration::from_millis(40));
     }
-    println!("READY {port}");
+    // Older receivers must reject a Studio helper before writing PCM16.
+    println!("READY {port} F32LE2/2");
     io::stdout().flush().map_err(|e| e.to_string())?;
     let (done, rx) = mpsc::channel();
     let stats = audio.clone();
     let diagnostics = std::env::var_os("AIRMIC_USB_STATS").is_some();
     thread::spawn(move || {
         let mut input = io::stdin().lock();
-        let mut block = [0; BYTES];
-        while input.read_exact(&mut block).is_ok() {
-            audio.push(&block);
+        let mut packet = [0; BYTES + 1];
+        while input.read_exact(&mut packet).is_ok() {
+            match packet[0] {
+                b'F' => audio.push(packet[1..].try_into().unwrap()),
+                b'R' => audio.flush(),
+                _ => break,
+            }
         }
-        audio.push(&[0; BYTES]);
+        audio.flush();
         let _ = done.send(());
     });
     let outcome = loop {
@@ -140,11 +146,9 @@ fn main() -> Result<(), String> {
 #[test]
 fn line_input_is_only_available_to_the_driver_worker() {
     use usbip_audio::{Setup, UsbDevice, EPIPE};
-    let usb = Arc::new(Guard {
-        device: Uac2Device::new(config(), Audio::default()).unwrap(),
-        listener: 0,
-        worker: std::sync::OnceLock::from(thread::current().id()),
-    });
+    let usb =
+        Arc::new(Guard::new(Uac2Device::new(config(), Audio::default()).unwrap(), 0).unwrap());
+    usb.worker.set(thread::current().id()).unwrap();
     let request = Setup::parse([0x80, 6, 0, 2, 0, 0, 255, 0]);
     let bytes = usb.configuration_descriptor();
     assert!(bytes

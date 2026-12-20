@@ -1,21 +1,33 @@
-# Following one audio block
+# Following one Studio audio block
 
 1. **Android** — [MicInput](../android/src/MicInput.java) chooses the recorder and route. [MicGain](../android/src/MicGain.java) levels the signal and limits peaks. [StreamService](../android/src/StreamService.java) keeps capture in a foreground service while the screen is locked. The phone meter measures the signal before Windows filters.
 2. **Pairing** — [Scanner](../android/src/Scanner.java) decodes camera frames locally. [Pairing](../android/src/Pairing.java) accepts a private IPv4 address, checks the certificate fingerprint and authenticates. [Receiver](../pc/receiver.py) admits one live phone. Switching receiver interfaces or reopening the receiver rotates the pairing material.
-3. **Windows filters** — [audio.py](../pc/audio.py) runs optional [echo cancellation](../pc/echo.py) before low cut, RNNoise, gate and gain. This gives the echo canceller a consistent signal. A digital mute resets the denoiser and gate so previous speech cannot bleed into a silent block.
+3. **Windows filters** — [audio.py](../pc/audio.py) runs optional [echo cancellation](../pc/echo.py) before low cut, independent DeepFilterNet3 or RNNoise processing on each channel, a linked gate and gain. This gives the echo canceller a consistent signal. A digital mute resets the denoiser and gate so previous speech cannot bleed into a silent block.
 4. **Outputs** — The receiver sends processed blocks to the selected route and any local WAV clients. Cable and monitor routes use PortAudio. The playback buffer drops stale audio when full and emits silence after an underrun while rebuilding a short reserve. The [private USB route](DRIVER.md#what-runs-locally) uses a bounded queue and a pipe to a Rust helper that presents a Windows line input. Check the destination app’s input meter to verify the final connection.
 
 ## Interruptions and reconnects
 
 Each local WAV player starts with a three-block reserve. Its queue holds the newest ten blocks and expires audio at 100 ms. After a gap longer than 120 ms, monitor playback discards incomplete audio and resampling state. The meter reading falls to zero and the display fades.
 
-Changing PC mute or disconnecting the phone clears the receiver’s output queues. The receiver tags each incoming block when its first bytes arrive. A mute transition during the remaining read or filtering invalidates that block. The phone thread resets the denoiser, low cut and gate before processing the next block. AirMic cannot recall samples already passed to Windows or a media player.
+Changing PC mute or disconnecting the phone clears the receiver’s output queues. The receiver tags each incoming block when its first bytes arrive. A mute transition during the remaining read or filtering invalidates that block. The phone thread resets echo, the denoiser, low cut and gate before processing the next block. AirMic cannot recall samples already passed to Windows or a media player.
 
 ## On the wire
 
-The pairing QR contains `AirMic1|address|port|fingerprint|token`. The fingerprint is the SHA-256 of the current certificate. The token is 16 random bytes represented as 32 hexadecimal characters. Never put a real code, QR screenshot or access URL into a bug report.
+The pairing QR contains `AirMic2|address|port|fingerprint|token`. The fingerprint is the SHA-256 of the current certificate. The token is 16 random bytes represented as 32 hexadecimal characters. Never put a real code, QR screenshot or access URL into a bug report.
 
-The phone connects over TCP (normally 48765) using TLS 1.2 or newer. After checking the certificate it sends the ASCII token and a newline. A single response byte indicates acceptance (`Y`), a bad token (`N`) or a busy receiver (`B`). The phone then sends consecutive blocks of 480 signed 16-bit little-endian samples. Each block is 960 bytes of 48 kHz mono PCM, or 10 ms. Reads can split blocks. Audio is uncompressed, about 96 kB/s before network overhead. Keep all wire values independent of display language.
+The phone pins the exact certificate before sending a request over TLS on TCP 48765. A single receiver can accept one live stream. The receiver reads 33 bytes first. All command characters use ASCII.
+
+| Request | Reply |
+| --- | --- |
+| 32-character token followed by LF | `F` and 16 random binary bytes scoped to this audio connection. `B` means busy and `N` means denied. Legacy clients expect a different acknowledgment. |
+| Token followed by `?`, `1` or `0` and the 16-byte connection key | Query, enable or disable PC noise reduction in a separate TLS session. Returns `1`, `0` or `N`. The key expires with the stream. |
+| `P` followed by eight PIN digits padded on the right with 24 ASCII spaces | `P` and the ASCII token on success, otherwise `N`. A used PIN cannot be recovered by cancelling after submission. |
+
+**Find PC** broadcasts the first four QR fields on the selected subnet to UDP 48767 for at most 90 seconds. No token, PIN or audio is broadcast. Android listens for 12 seconds, checks the source address and shows the last 12 fingerprint digits in uppercase. Compare them on both screens before entering the PIN. A hostile network can send fake announcements. Five PIN attempts, expiration, cancellation, successful redemption or a new connection close the invitation.
+
+After acceptance, the phone sends 480 interleaved stereo frames every 10 ms. Each channel uses a normalized little-endian Float32, left first. One block is 3,840 bytes and the stream is 384,000 bytes/s before overhead. The phone assembles partial reads, converts PCM16 if needed, duplicates mono sources and applies linked gain. See [StudioPcm](../android/src/StudioPcm.java). The capture format reported by Android cannot establish the converter's effective bit depth.
+
+The PC reassembles split reads. With all filters disabled and 0 dB gain, valid normalized samples pass unchanged to the local IEEE Float WAV. The virtual USB input converts once to signed integer PCM32. AEC uses 16-bit samples internally. Noise suppression and limiting change the signal. See [USB framing](DRIVER.md#what-runs-locally) and the [DeepFilterNet worker](../experiments/denoise/README.md).
 
 ## Privacy and trust boundaries
 
@@ -26,7 +38,7 @@ The phone connects over TCP (normally 48765) using TLS 1.2 or newer. After check
 | Echo cancellation | While enabled and connected, Windows loopback reads the selected playback mix, potentially including other apps. It uses short in-memory buffers. PC mute pauses processing. Phone mute leaves the playback reference active. |
 | Local WAV | Copying the URL starts a loopback-only HTTP service on a random port. Apps on this PC with the URL can listen, including across phone reconnects. Remember that clipboard software can retain URLs. Restart the receiver to invalidate one. |
 | APK transfer | The optional temporary HTTP listener on TCP 48766 serves the APK on the selected network. The server checks the five-minute deadline on every new request, even if a dialog delays the countdown. The file transfer is unencrypted and independent of the pinned audio session. Use USB for installation on untrusted networks. |
-| Driver setup | Windows 1.4-dev has no driver downloader or installer. The optional USB route uses a separately installed USB/IP client. The sound settings button opens Windows Settings. |
+| Driver setup | The Studio receiver has no driver downloader or installer. The optional USB route uses a separately installed USB/IP client. The sound settings button opens Windows Settings. |
 | Private USB route | USB/IP runs on the PC’s loopback interface. Windows apps with microphone access can capture the processed audio. Windows may select this input as its default when it appears. Closing the receiver removes the input and leaves the USB/IP driver installed. |
 | Preferences | Android saves mic settings locally, including the selected device name and whether it was shared by multiple devices. Android audio port IDs are kept in memory only. [InputChoice](../android/src/InputChoice.java) refuses ambiguous saved selections. A manual Windows language choice is stored under the current user's local application data. |
 

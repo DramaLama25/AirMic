@@ -40,7 +40,9 @@ try {
     New-Item -ItemType Directory -Force "$tmp\gen","$tmp\classes","$tmp\assets" | Out-Null
     Copy-Item ZXING-LICENSE.txt,NOTICES.txt "$tmp\assets"
     Invoke-BuildTool "$Tools\aapt2.exe" @('compile','--dir','res','-o',"$tmp\res.zip")
+    # Keep resource IDs in the Java namespace. Install Studio beside the stable app.
     Invoke-BuildTool "$Tools\aapt2.exe" @('link','-o',"$tmp\raw.apk",'-I',$Platform,
+        '--rename-manifest-package','local.airmic.phone.studio',
         '--manifest','AndroidManifest.xml','--java',"$tmp\gen",'-A',"$tmp\assets","$tmp\res.zip")
     $sources = (Get-ChildItem src,"$tmp\gen" -Filter '*.java' -Recurse).FullName
     Invoke-BuildTool "$Jdk\bin\javac.exe" (@('-encoding','UTF-8','-source','8','-target','8',

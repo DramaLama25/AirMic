@@ -4,12 +4,12 @@
     <string name="connecting">সংযোগ করা হচ্ছে…</string>
     <string name="muted">মাইক মিউট করা আছে</string>
     <string name="live">মাইক চালু আছে</string>
-    <string name="pair_help">ফোন আর কম্পিউটার একই ওয়াই-ফাই নেটওয়ার্কে রাখুন। Windows-এ AirMic খুলে পেয়ারিংয়ের QR কোড স্ক্যান করুন।</string>
+    <string name="pair_help">একই ওয়াই-ফাই নেটওয়ার্কে যুক্ত হোন বা ইউএসবি টেথারিং ব্যবহার করুন। Windows-এ AirMic Studio খুলুন। তারপর কম্পিউটার খুঁজুন বা পেয়ারিংয়ের QR কোড স্ক্যান করুন।</string>
     <string name="ready_help">মাইকের সেটিংস দেখে নিন। তারপর শব্দ পাঠাতে “মাইক চালু করুন” চাপুন।</string>
     <string name="connecting_help">মাইক চালুর আগে কম্পিউটারের পরিচয় যাচাই করা হচ্ছে।</string>
     <string name="muted_help">এখন কম্পিউটারে কোনো শব্দ যাচ্ছে না। আবার শব্দ পাঠাতে “আনমিউট করুন” চাপুন।</string>
     <string name="live_help">নিচে মাইকের সেটিংস বদলাতে পারেন। ফোন লক করলেও শব্দ পাঠানো চলবে।</string>
-    <string name="local_wifi">স্থানীয় ওয়াই-ফাই</string>
+    <string name="local_wifi">স্থানীয় নেটওয়ার্ক</string>
     <string name="pc_address">কম্পিউটার / %1$s</string>
     <string name="start_mic">মাইক চালু করুন</string>
     <string name="scan">পেয়ারিং কোড স্ক্যান করুন</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">শব্দ পাঠাতে মাইক ব্যবহারের অনুমতি দিন।</string>
     <string name="scan_frame">পুরো কোডটি ফ্রেমের মধ্যে রাখুন।</string>
     <string name="camera_unavailable">ক্যামেরা ব্যবহার করা যাচ্ছে না। অন্য যেসব অ্যাপ ক্যামেরা ব্যবহার করছে সেগুলো বন্ধ করে আবার চেষ্টা করুন।</string>
-    <string name="wrong_qr">Windows-এ AirMic খুলে সেখানে দেখানো পেয়ারিংয়ের QR কোড স্ক্যান করুন।</string>
+    <string name="wrong_qr">Windows-এ AirMic Studio খুলে সেখানে দেখানো পেয়ারিংয়ের QR কোড স্ক্যান করুন।</string>
     <string name="phone_mic">ফোনের মাইক</string>
     <string name="system_mic">Android-এর ডিফল্ট মাইক</string>
     <string name="bt_headset">ব্লুটুথ হেডসেট</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">কম্পিউটারের সঙ্গে সংযোগ করা হচ্ছে</string>
     <string name="notification_muted">মাইক মিউট করা আছে</string>
     <string name="notification_channel">মাইক</string>
-    <string name="start_error">শুরু করার আগে AirMic খোলা রাখুন আর মাইক ব্যবহারের অনুমতি দিন।</string>
+    <string name="start_error">শুরু করার আগে AirMic Studio খোলা রাখুন আর মাইক ব্যবহারের অনুমতি দিন।</string>
     <string name="stalled">সংযোগে সমস্যা হচ্ছে। ওয়াই-ফাই পরীক্ষা করে আবার সংযোগ করুন।</string>
     <string name="lost">সংযোগ বিচ্ছিন্ন হয়ে গেছে। ওয়াই-ফাই পরীক্ষা করে আবার সংযোগ করুন।</string>
     <string name="verify_error">কম্পিউটারের পরিচয় যাচাই করা যায়নি। এখন যে পেয়ারিংয়ের QR কোডটি দেখা যাচ্ছে সেটি আবার স্ক্যান করুন।</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">হেডসেটের মাইক</string>
     <string name="fallback_input">%1$s (বিকল্প)</string>
     <string name="wide">দূর থেকেও শব্দ নেয়</string>
+    <string name="app_stereo">অ্যাপের ইনপুট · স্টেরিও · %1$s</string>
+    <string name="app_mono">অ্যাপের ইনপুট · দুই চ্যানেলেই মোনো · %1$s</string>
+    <string name="find_pc">কম্পিউটার খুঁজুন</string>
+    <string name="usb_setup">ইউএসবি সেট আপ করুন</string>
+    <string name="usb_help">ইউএসবি ডেটা কেবল দিয়ে ফোন ও কম্পিউটার যুক্ত করুন। Android সেটিংসে ইউএসবি টেথারিং চালু করুন। কম্পিউটার আপনার ফোনের মোবাইল ডেটা ব্যবহার করতে পারে। Windows-এ AirMic Studio থেকে ইউএসবি নেটওয়ার্ক বেছে নিয়ে ফোন পেয়ার করুন।</string>
+    <string name="open_settings">সেটিংস খুলুন</string>
+    <string name="keep_screen">স্ট্রিমিংয়ের সময় স্ক্রিন চালু রাখুন</string>
+    <string name="pc_noise">কম্পিউটারে পটভূমির শব্দ কমান</string>
+    <string name="checking_noise">কম্পিউটারে শব্দ কমানোর সেটিং পরীক্ষা করা হচ্ছে…</string>
+    <string name="noise_unavailable">কম্পিউটারে শব্দ কমানোর সেটিং নিশ্চিত করা যায়নি। আবার চেষ্টা করতে মাইকের সেটিংস ফের খুলুন।</string>
+    <string name="find_instruction">Windows-এর AirMic Studio-তে “কম্পিউটার খুঁজুন” চাপুন। তারপর নিচে একই আইডি বেছে নিন।</string>
+    <string name="find_empty">কম্পিউটার পাওয়া যায়নি। দুই ডিভাইসে আবার খুঁজুন অথবা QR কোড স্ক্যান করুন।</string>
+    <string name="pin_instruction">কম্পিউটারের স্ক্রিনে একই আইডি আছে কি না দেখে ৮ সংখ্যার পিন দিন।</string>
+    <string name="pin_error">সংযোগ হয়নি। আইডি ও পিন যাচাই করে আবার খুঁজুন।</string>
 </resources>

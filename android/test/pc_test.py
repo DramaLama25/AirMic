@@ -14,7 +14,7 @@ import qrcode
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "pc"))
 sys.dont_write_bytecode = True
-from receiver import Receiver
+from receiver import Invitation, Receiver
 
 jdk = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "jdk" / "jdk-17.0.21.1+2"
 src = root / "android"
@@ -22,19 +22,25 @@ jar = src / "deps" / "zxing.jar"
 
 with tempfile.TemporaryDirectory() as classes:
     subprocess.run([jdk / "bin/javac.exe", "-encoding", "UTF-8", "-cp", jar, "-d", classes,
-                    src / "src/Pairing.java", src / "test/PcClient.java"], check=True)
+                    src / "src/Pairing.java", src / "src/StudioPcm.java",
+                    src / "src/MicGain.java", src / "test/PcClient.java"], check=True)
     pc = Receiver("127.0.0.1", ipaddress.ip_network("127.0.0.1/32"), port=0)
     try:
         # Keep the TLS pin and authentication token, substitute a sample home IP
         # and redirect the socket inside the test client only.
         qr = qrcode.make(pc.pair.replace("127.0.0.1", "192.168.50.10")).convert("L")
-        pc.controls.noise = pc.controls.rumble = False
         received = queue.Queue()
         pc.listeners.add(received)
+        # Test PIN redemption over real TLS without sending UDP on the LAN.
+        pc.discovery = invite = Invitation(pc.pair)
         subprocess.run([jdk / "bin/java.exe", "-cp", f"{classes};{jar}", "local.airmic.phone.PcClient"],
-                       check=True, input=struct.pack(">I", qr.width) + qr.tobytes(), timeout=12)
+                       check=True, input=struct.pack(">I", qr.width) + qr.tobytes() + invite.pin.encode(),
+                       timeout=18)
         for i in range(10):
-            assert received.get(timeout=2) == bytes(958) + struct.pack("<h", i)
-        print("PASS: Java scanner and pairing -> Windows receiver, 10 PCM blocks match.")
+            expected = b"".join(struct.pack("<ff", .25 + (i*480 + f) * 2**-24,
+                                            -((i+f) % 31 + 1) * 2**-25) for f in range(480))
+            if received.get(timeout=2) != expected:
+                raise AssertionError(f"Float32 stereo mismatch in block {i}")
+        print("PASS: QR, PIN, remote noise control, stale session rejection and 4,800 bit-exact stereo frames.")
     finally:
         pc.close()

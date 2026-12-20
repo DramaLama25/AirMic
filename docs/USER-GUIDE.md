@@ -1,10 +1,10 @@
-# AirMic for Windows · Android 1.2
+# AirMic Studio for Windows and Android
 
 Use an Android 8+ phone as a live microphone on a Windows 11 x64 PC. AirMic runs on your network. No accounts, subscriptions or cloud audio services are involved.
 
 The original application code, tests, translations and documentation were generated with OpenAI Codex under human direction. See the [project overview](../README.md) for testing limits and credits.
 
-For other languages see the [installation guides](install/README.md). Use the language menu at the top of the Windows app. To return to automatic selection, choose the Windows option. The phone follows Android. On Android 13 and later, open Settings → Apps → AirMic → Language to set a different language for the app. Operating system prompts and audio device names may appear in a different language.
+See the [Studio setup guide](STUDIO.md). The [translated installation guides](install/README.md) describe the previous apps. The Windows language menu includes an automatic option. On Android 13 and later, open Settings → Apps → AirMic Studio → Language. Device names and system prompts follow the operating system.
 
 **No Python installation required.** The standalone Windows EXE includes its own Python 3.12 runtime, libraries and the signed Android APK. You only need to install Python separately to build or run the Windows app from source.
 
@@ -14,21 +14,21 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 
 ## First connection
 
-1. Join the same trusted home network on both devices. Open one receiver. Use **AirMic.exe** for the public 1.3 release or **AirMic-USB-test.exe** on a [prepared 1.4-dev test PC](DRIVER.md#using-a-prepared-test-pc). If Windows asks about firewall access, allow it on **Private** networks only. Use the address for your home network. Both Windows builds are unsigned.
-2. Install **AirMic.apk** on Android. USB file transfer is the safest way. Alternatively click **Get Android app** on the PC and scan the temporary download QR with the phone's normal camera. That download uses plain HTTP, so only use it on a trusted network. If your browser refuses the download, use USB. If Android asks, allow installs for the file manager you use, then revoke that permission after installation.
-3. On the PC, click **Back to pairing** if the download code is still visible. Open **AirMic** on the phone and tap **Scan pairing QR code**. Allow camera access, scan the PC's pairing code and check the PC address. The download and pairing codes are different.
-4. Tap **Start microphone** on the phone and allow microphone access. Notifications give you quick access to Mute and Stop. In Android 1.2.1, repeating the same Mute action keeps the mic muted. Commands from an earlier connection expire. Each new session starts unmuted. Speak normally and check that the PC meter moves.
-5. Check **Audio output**. The public receiver selects a compatible virtual cable when available. The private **AirMic-USB-test.exe** starts with **AirMic USB mic** selected. If you run the USB build as **AirMic.exe**, choose **AirMic USB mic** manually each time. **Stream only** means Windows microphone apps receive no phone audio. **Monitor** means playback goes to a listening device. Choose headphones for monitoring and keep the volume low.
+1. Close any earlier receiver. Join the same trusted network or use USB tethering. Open the Studio receiver and select the network shared with the phone.
+2. Install the Studio APK alongside the original app. Transfer the APK by USB or choose **Get Android app** on a trusted network and scan the temporary download code in a camera app.
+3. Return to pairing and scan the new QR inside **AirMic Studio**, or choose **Find PC** on both screens. Verify the 12-character ID before entering the one-time PIN.
+4. Tap **Start microphone** on the phone and allow microphone access. Notifications give you quick access to Mute and Stop. Repeating the same Mute action keeps the mic muted. Commands from an earlier connection expire. Each new session starts unmuted. Speak normally and check that the PC meter moves.
+5. Check **Audio output**. Studio starts in stream-only mode. Choose a route for calls using the table below.
 
 ## Hands-free use and external mics
 
-Use **Get Android app** in this Windows build and install the new APK over your previous build with the same signing key. Scan the pairing code again. Existing Windows audio drivers can stay installed.
+Studio starts at 0 dB with **Natural**. The live input label reports the channel count and sample format Android gives the app. A mono route feeds both channels.
 
 On the phone, tap **Mic settings**. For a phone on your desk, start with **Phone mic**, **Hands-free**, **Auto level** on and a **+24 dB** gain limit. Start the microphone and speak from where you sit. Watch the live peak meter and aim for −12 to −6 dB. If your voice is still too quiet, raise the limit up to +30 dB or turn Auto level off and try manual gain. Higher gain also brings up room noise. Start with Windows gain at 0 dB and the noise gate off.
 
 Try **Natural** if the phone filters out distant speech. It asks for unprocessed audio where supported. **Standard** restores the original close-up source and 0 dB gain. Preset changes reset the gain settings. Your last choice is saved on the phone.
 
-To use earbuds, connect them to **the phone**, enable Bluetooth calls, then tap **Mic settings → Input** and choose the headset. Wired headsets and USB mics also appear when Android exposes a recording input. Reopen the list after connecting. Choose **Android default** for automatic device switching. AirMic checks explicitly selected devices and stops if the selected microphone is lost. Select the input again to resume. In Android 1.2.1, devices with identical names show a temporary number. When you reconnect one or reopen AirMic, you may need to pick the device again. Older Bluetooth headset modes may reduce audio quality. The speaker picker next to Windows echo cancellation controls only the PC playback reference.
+To use earbuds, connect them to **the phone**, enable Bluetooth calls, then tap **Mic settings → Input** and choose the headset. Wired headsets and USB mics also appear when Android exposes a recording input. Reopen the list after connecting. Choose **Android default** for automatic device switching. AirMic checks explicitly selected devices and stops if the selected microphone is lost. Select the input again to resume. Devices with identical names show a temporary number. When you reconnect one or reopen AirMic, you may need to pick the device again. Older Bluetooth headset modes may reduce audio quality. The speaker picker next to Windows echo cancellation controls only the PC playback reference.
 
 ## Calls, games and chat
 
@@ -37,11 +37,11 @@ Match the two selections below. Keep the call app’s **speaker** on your usual 
 | Setup | AirMic on Windows → Audio output | Call app → Microphone |
 | --- | --- | --- |
 | Existing VB-CABLE | CABLE Input | CABLE Output |
-| Private 1.4-dev with the USB helper | AirMic USB mic | Line (AirMic), sometimes numbered **Line (2- AirMic)** |
+| Private Studio build with USB helper | AirMic Studio USB mic | Line (AirMic Studio), sometimes numbered **Line (2- AirMic Studio)** |
 
 ### Private USB test
 
-Follow the [USB setup guide](install/en.md) if the signed USB/IP client is missing. Open the receiver before the call app so Windows has time to add the input. The USB device exists on the PC. Keep using the Android 1.2 app over Wi-Fi. Hearing your own voice in headphones confirms monitoring. To check the microphone, watch the meter for the named Windows input.
+See [USB driver setup](DRIVER.md#reproduce-the-private-test) if the signed USB/IP client is missing. Open Studio and choose the USB route before opening the call app.
 
 Windows can make AirMic the default microphone. If the call app still uses a previous input, select the input containing **AirMic** directly. [Check that input while muting and unmuting the phone](DRIVER.md#verify-the-phone-signal). If it is missing, check **Settings → System → Sound → Input**, click **Refresh** in AirMic and reopen the call app’s device list. The public 1.3 download has no USB option.
 
@@ -49,7 +49,7 @@ Windows can make AirMic the default microphone. If the call app still uses a pre
 
 ### Using an existing virtual audio cable
 
-If a compatible cable is already installed, you can still use it. Choose the playback end under **Audio output** and the recording end in your call app. Keep system sounds on headphones or speakers. AirMic 1.4-dev does not download or install drivers.
+If a compatible cable is already installed, you can still use it. Choose the playback end under **Audio output** and the recording end in your call app. Keep system sounds on headphones or speakers. AirMic Studio does not download or install drivers.
 
 If a newly connected device is missing, click **Refresh**. This keeps the pairing code and phone session. If the meters move in AirMic but the call is silent, check the selected input and **Settings → Privacy & security → Microphone → Let desktop apps access your microphone**.
 
@@ -61,10 +61,10 @@ No virtual driver is needed for applications that accept a network media source.
 
 ## Echo cancellation
 
-If people in a call hear their own voices coming back from your speakers, turn on **Echo cancellation** in the Windows app under **Voice filters**. This option starts off each time you launch AirMic. You can switch it on or off during a call. No Android update is needed.
+If people in a call hear their own voices coming back from your speakers, turn on **Echo cancellation** in the Windows app under **Voice filters**. This option starts off each time you launch AirMic. You can switch it on or off during a call. It uses 16-bit samples internally.
 
 1. Keep the [output for your chosen route](#calls-games-and-chat) selected under **Audio output**. That is where your microphone signal goes.
-2. Use the speaker menu **beside Echo cancellation** to choose the device playing the other person's voice. Leave **Windows default** if your call uses the usual Windows output. AirMic never changes the system speaker setting. If two outputs have identical names, give one a distinct name in Windows Sound settings and click **Refresh**. AirMic skips echo cancellation when it cannot identify a single matching speaker.
+2. Use the speaker menu **beside Echo cancellation** to choose the device playing the other person's voice. Leave **Default at start** if your call uses the usual Windows output. AirMic never changes the system speaker setting. If two outputs have identical names, give one a distinct name in Windows Sound settings and click **Refresh**. AirMic skips echo cancellation when it cannot identify a single matching speaker.
 3. During playback, look at the bottom of AirMic for **Playback detected**. Give the filter a few seconds to adjust. **Waiting for playback** is expected during silence. If it stays there while you hear the call, check the selected speaker and use **Refresh** after switching devices.
 
 This feature targets sound that travels from a PC speaker through the room to the phone. For a digital feedback loop, make sure your call app's speaker output is separate from the virtual cable. For echo coming from the other person's room, they need to use headphones or enable echo cancellation at their end.
@@ -75,8 +75,8 @@ With the toggle on and the phone connected, AirMic uses Windows loopback to anal
 
 | Control | Suggested use |
 | --- | --- |
-| RNNoise suppression | Enabled initially. Reduces steady background sounds such as fans. Turn it off when recording music or if your voice sounds processed. |
-| Low cut | Enabled initially. Rolls off low frequencies below 90 Hz to reduce desk bumps and rumble. |
+| Noise reduction | Off initially. Choose DeepFilterNet for speech or RNNoise to reduce delay. Switch it on here or in the phone’s live mic settings. For music or stereo room sound, leave it off. |
+| Low cut | Off initially. Rolls off low frequencies below 90 Hz to reduce desk bumps and rumble. |
 | Noise gate | Off initially. Try −45 dB to quiet the gaps between phrases. Slide left if soft words disappear. Slide right if room noise keeps opening it. |
 | Mic gain | Start at 0 dB. Aim for peaks near −12 to −6 dB. Reduce the gain if the meter turns red. |
 

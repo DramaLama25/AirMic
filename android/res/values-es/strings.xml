@@ -4,12 +4,12 @@
     <string name="connecting">Conectando…</string>
     <string name="muted">Silenciado</string>
     <string name="live">Micrófono activo</string>
-    <string name="pair_help">Conecta el teléfono a la misma red Wi-Fi que el PC. Abre AirMic en Windows y escanea el código QR de vinculación.</string>
+    <string name="pair_help">Conecta ambos dispositivos a la misma red Wi-Fi o comparte internet por USB. Abre AirMic Studio en Windows y busca el PC o escanea el código QR de vinculación.</string>
     <string name="ready_help">Revisa los ajustes y activa el micrófono para enviar audio.</string>
     <string name="connecting_help">Verificando el PC antes de activar el micrófono.</string>
     <string name="muted_help">Se envía silencio. Toca Reactivar para continuar.</string>
     <string name="live_help">Ajusta el micrófono aquí. La transmisión sigue aunque bloquees el teléfono.</string>
-    <string name="local_wifi">Wi-Fi local</string>
+    <string name="local_wifi">Red local</string>
     <string name="pc_address">PC / %1$s</string>
     <string name="start_mic">Activar micrófono</string>
     <string name="scan">Escanear QR de vinculación</string>
@@ -51,7 +51,7 @@
     <string name="allow_mic">Permite el acceso al micrófono para transmitir audio.</string>
     <string name="scan_frame">Encuadra el código completo.</string>
     <string name="camera_unavailable">Cámara no disponible. Cierra las demás aplicaciones que usan la cámara e inténtalo de nuevo.</string>
-    <string name="wrong_qr">Usa el código QR de vinculación de AirMic para Windows.</string>
+    <string name="wrong_qr">Usa el código QR de vinculación de AirMic Studio para Windows.</string>
     <string name="phone_mic">Micrófono del teléfono</string>
     <string name="system_mic">Predeterminado de Android</string>
     <string name="bt_headset">Auriculares Bluetooth</string>
@@ -62,7 +62,7 @@
     <string name="notification_connecting">Conectando al PC</string>
     <string name="notification_muted">Micrófono silenciado</string>
     <string name="notification_channel">Micrófono</string>
-    <string name="start_error">Mantén AirMic abierto y permite el acceso al micrófono antes de empezar.</string>
+    <string name="start_error">Mantén AirMic Studio abierto y permite el acceso al micrófono antes de empezar.</string>
     <string name="stalled">La conexión no responde. Comprueba el Wi-Fi y vuelve a conectarte.</string>
     <string name="lost">Se perdió la conexión. Comprueba el Wi-Fi y vuelve a conectarte.</string>
     <string name="verify_error">No se pudo verificar el PC. Vuelve a escanear el QR de vinculación actual.</string>
@@ -77,4 +77,18 @@
     <string name="headset_input">Micrófono de los auriculares</string>
     <string name="fallback_input">%1$s (alternativa)</string>
     <string name="wide">Captación amplia</string>
+    <string name="app_stereo">Entrada de la app · Estéreo · %1$s</string>
+    <string name="app_mono">Entrada de la app · Mono en ambos canales · %1$s</string>
+    <string name="find_pc">Buscar PC</string>
+    <string name="usb_setup">Configurar USB</string>
+    <string name="usb_help">Conecta el teléfono al PC con un cable USB de datos. En los ajustes de Android, activa la opción de compartir internet por USB. El PC podría consumir datos móviles. En AirMic Studio para Windows, elige la red USB y vincula el teléfono.</string>
+    <string name="open_settings">Abrir ajustes</string>
+    <string name="keep_screen">Mantener la pantalla encendida al transmitir</string>
+    <string name="pc_noise">Reducción de ruido en el PC</string>
+    <string name="checking_noise">Comprobando la reducción de ruido en el PC…</string>
+    <string name="noise_unavailable">No se pudo confirmar el ajuste de reducción de ruido del PC. Vuelve a abrir los ajustes del micrófono para reintentarlo.</string>
+    <string name="find_instruction">Pulsa «Buscar PC» en AirMic Studio para Windows y elige aquí el mismo identificador.</string>
+    <string name="find_empty">No se encontró el PC. Vuelve a buscar en ambos dispositivos o escanea el código QR.</string>
+    <string name="pin_instruction">Comprueba que este identificador coincida con el del PC e introduce su PIN de 8 cifras.</string>
+    <string name="pin_error">No se pudo vincular. Comprueba el identificador y el PIN y vuelve a buscar.</string>
 </resources>

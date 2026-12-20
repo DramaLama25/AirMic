@@ -38,6 +38,7 @@ __pycache__/
 dist/
 pc/AirMic.ico
 pc/logo.png
+pc/licenses/DeepFilterNet.txt
 outputs/
 .vscode/
 .idea/

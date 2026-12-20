@@ -1,32 +1,33 @@
-# AirMic USB microphone for Windows
+# AirMic Studio USB microphone for Windows
 
-**Private hardware test, Windows 1.4-dev.** Windows received both synthetic audio and a live Android signal through the USB input on one Windows 11 x64 PC. The public 1.3 download still uses a virtual cable for the Windows mic picker. If the destination accepts a live WAV URL, the [local stream](USER-GUIDE.md#open-source-setup-for-obs-vlc-or-ffmpeg) works without a virtual driver.
+**Private hardware test, Windows 11 x64.** Use the [Studio setup guide](STUDIO.md) for Wi-Fi, Android USB tethering, stereo and the driver-free local stream. The Studio receiver and APK must be used together.
 
-> The USB helper uses [pid.codes 1209:0002](https://pid.codes/1209/0002/), a shared test identifier. This VID/PID is not unique. It is for private testing only. Do not redistribute a device or helper binary using it. The [AirMic registration request](https://github.com/pidcodes/pidcodes.github.com/pull/1473) proposes `1209:A14C`. The request is pending. Keep using the test ID for private builds until the registry confirms an assignment.
+> The USB helper uses [pid.codes 1209:0002](https://pid.codes/1209/0002/), a shared test identifier. This VID/PID is not unique. It is for private testing only. Do not redistribute a device or helper binary using it. The [AirMic registration request](https://github.com/pidcodes/pidcodes.github.com/pull/1473) proposes `1209:A14C`. Keep using the test ID for private builds until the registry confirms an assignment.
 
 ## Using a prepared test PC
 
-1. Close any other copy of AirMic on the PC. Start **AirMic-USB-test.exe**. A build containing the helper also offers **AirMic USB mic** under **Audio output**. The private file name or the `--usb-mic` flag selects that route on launch. If you start the same build as **AirMic.exe** with no flag, it can select an existing cable instead. Check the output each time you open it.
-2. On Android, scan the pairing QR inside AirMic and tap **Start microphone**. The phone still connects over your private network. No physical USB cable is needed. The 1.2 APK works unchanged.
-3. In Windows Sound or a call app's microphone picker, look for **Line (AirMic)**. It may have a number, such as **Line (2- AirMic)**. Keep the speaker output on the device you normally use. Only the USB capture device is added. Windows may automatically make it the default recording device.
+1. Close other AirMic receivers. Start the private Windows build and choose **AirMic Studio USB mic** under **Audio output**. The optional `--usb-mic` flag selects this route at startup. The filename has no effect.
+2. On Android, scan the pairing QR inside Studio or use **Find PC** on both devices. Tap **Start microphone**. The phone connects over the selected private network.
+3. In Windows Sound or a call app's microphone picker, look for **Line (AirMic Studio)**. It may have a number, such as **Line (2- AirMic Studio)**. Keep the speaker output on the device you normally use. Only the USB capture device is added. Windows may automatically make it the default recording device.
 4. To stop the virtual device, choose another route or close the receiver. The Android Stop control stops the incoming audio. The Windows input stays open and sends silence while the USB route remains selected. If attachment fails, check the driver, close duplicate sessions and choose **Refresh**.
 
 ### Verify the phone signal
 
-With **AirMic USB mic** selected, open **Settings → System → Sound → Input** and select **Line (AirMic)** or its numbered equivalent. Speak into the phone and watch that specific input meter. Mute the phone and keep speaking. The meter should go quiet and respond again after you unmute. Repeat with the same input selected by name in your call app. Check that the selected input stays present throughout the test.
+With **AirMic Studio USB mic** selected, open **Settings → System → Sound → Input** and select **Line (AirMic Studio)** or its numbered equivalent. Speak into the phone and watch that specific input meter. Mute the phone and keep speaking. The meter should go quiet and respond again after you unmute. Repeat with the same input selected by name in your call app. Check that the selected input stays present throughout the test.
 
-The phone can stay connected while you change outputs. If the USB input disappears, recheck **Audio output** in AirMic. Selecting **Line 1 (Virtual Audio Cable)** sends audio through the existing cable and removes the USB input. If **AirMic USB mic** is still selected, check the status in AirMic. Open **Details** if available. A missing or invalid `READY` response means the helper did not confirm that Windows attached the device. A timeout while sending audio means the helper stopped accepting audio. Close duplicate receivers, check that the USB/IP client is installed and click **Refresh** to retry.
+The phone can stay connected while you change outputs. If the USB input disappears, recheck **Audio output** in AirMic. Selecting **Line 1 (Virtual Audio Cable)** sends audio through the existing cable and removes the USB input. If **AirMic Studio USB mic** is still selected, check the status in AirMic. Open **Details** if available. A missing or invalid `READY` response means the helper did not confirm that Windows attached the device. A timeout while sending audio means the helper stopped accepting audio. Close duplicate receivers, check that the USB/IP client is installed and click **Refresh** to retry.
 
 ### Why the device is called Line
 
 A virtual cable gives AirMic a playback endpoint to write to and a recording endpoint a call app can read. A new cable playback endpoint can accidentally collect other system sounds. This alternative exports just a recording interface.
 
-On the test PC a USB microphone terminal produced a correct exclusive recording but nearly silent test tones in Windows shared mode. The device had Windows voice processing enabled. AirMic now declares an ordinary USB Audio Class 2 **line input** terminal (0x0603), appropriate for its already processed feed. Both shared clients then received the mono signal without changing other devices or global enhancements.
+In the earlier mono experiment, a USB microphone terminal produced a correct exclusive recording but nearly silent test tones in Windows shared mode. The device had Windows voice processing enabled. Studio retains an ordinary USB Audio Class 2 **line input** terminal (0x0603), appropriate for its already processed feed. Both shared clients then received the mono signal without changing other devices or global enhancements.
 
 ## What runs locally
 
-- [usb_mic.py](../pc/usb_mic.py) queues post-filter mono PCM16 in 10 ms blocks. A worker feeds an anonymous child pipe so a stalled helper cannot block the phone or WAV output. Mute and disconnect invalidate queued speech. The PC never falls back to playing sound through a speaker on USB failure.
-- The [Rust helper](../experiments/usb-mic/src/main.rs) maps PCM16 into 32-bit slots with 24 significant bits at 48 kHz. A bounded buffer handles jitter and inserts silence during starvation. [usbip-audio](https://github.com/network-audio/usbip-audio/tree/58032ab0664ffec1d0c178f40a3a69359c21f597) serves a capture-only device on a temporary 127.0.0.1 port.
+- [usb_mic.py](../pc/usb_mic.py) waits for the helper handshake `READY <port> F32LE2/2` and [Windows recording metadata](../pc/endpoint.py). A USB control request alone cannot establish that Windows exposed the input. Only an actual recording test can confirm that audio arrives.
+- The anonymous pipe carries a one-byte command followed by 3,840 bytes. `F` supplies 10 ms of Float32 stereo, including ordinary pauses. `R` with a zero payload flushes queued speech on mute or disconnect. The worker keeps at most six blocks and discards stale frames.
+- The [Rust helper](../experiments/usb-mic/src/main.rs) maps normalized samples to signed 32-bit PCM at 48 kHz, with saturation at full scale. A bounded buffer handles jitter and inserts silence during starvation. [usbip-audio](https://github.com/network-audio/usbip-audio/tree/58032ab0664ffec1d0c178f40a3a69359c21f597) serves a capture-only device on a temporary 127.0.0.1 port.
 - The [connection guard](../experiments/usb-mic/src/guard.rs) requires the only connected client during enumeration to be Windows System. It accepts capture requests only from that connection’s request thread. This depends on the pinned library’s threading model. Audit it again before changing dependencies. This check is not a complete security boundary against local administrators or denial of service.
 - The [usbip-win2 client](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) attaches once, without persistence. Windows loads [usbaudio2.sys](https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/usb-2-0-audio-drivers). Applications with Windows recording access can use that input. The USB/IP listener is local to this PC. Only the phone's authenticated AirMic protocol crosses the LAN.
 - Closing the pipe stops the helper and removes its export. It never issues a global detach or detaches a potentially reused port. The installed USB/IP driver remains available to other applications.
@@ -51,23 +52,14 @@ $helper = (Resolve-Path .\experiments\usb-mic\target\release\airmic-usb.exe).Pat
 If you use a custom Cargo target directory, point `$helper` at that directory's release binary. The software tests do not create a Windows device. The separate opt-in hardware test below briefly adds the device and sends synthetic tones. Close all other AirMic sessions first. The new input may become the Windows default, so close calls and other recording programs.
 
 ~~~powershell
-& $python .\pc\test_usb_hardware.py $helper
-& .\pc\dist\AirMic.exe --usb-mic
+& $python .\pc\test_usb_hardware.py $helper --exclusive
 ~~~
 
-The hardware test reads only the new AirMic WASAPI input. It checks frequency content, gain, mute, resume, digital silence, disconnect and removal. It attempts two simultaneous recording clients. Check for an explicit second-client skip in the log. No recorded audio is written to disk.
+The test opens only the explicitly named Studio input. It requires two simultaneous shared clients. The optional `--exclusive` step also checks native PCM32. No test recording is written to disk. Check that the input disappears afterward. Run the EXE separately for the [live phone check](#verify-the-phone-signal).
 
 ## Results and limitations
 
-On Windows 11 build 28000, both USB/IP driver binaries and catalogs passed Windows signature checks. With Secure Boot and memory integrity still enabled, Windows loaded its USB audio class driver and exposed one 48 kHz mono input and no new playback endpoint. Two independent shared WASAPI clients recorded 1 kHz and 1.5 kHz tones and returned silence on mute and disconnect. Closing the helper removed the endpoint. The packaged app also passed two synthetic speech sessions through its real QR pairing, pinned TLS, default filters and Windows shared capture.
-
-**First phone test.** An Android phone connected to the 1.4-dev receiver over Wi-Fi. Windows initially selected **Line (2- AirMic)** as its default microphone. That input disappeared about ten seconds after the phone connected. A later check showed AirMic sending audio to **Line 1 (Virtual Audio Cable)**. We could not confirm which input carried the voice during the initial check. This check took place before the restart requested by the installer.
-
-**After the restart.** The receiver opened as AirMic.exe and was monitoring the phone on headphones. Selecting **AirMic USB mic** while the phone stayed connected created **Line (2- AirMic)**. Windows selected it as the default microphone for general use, multimedia and communications.
-
-**Live phone check.** A 15-second meter check opened only that mono 48 kHz WASAPI input. Ten of the 15 one-second intervals had a 50 ms RMS level above −50 dBFS. No audio was saved or played back during this check. After the old virtual cable was uninstalled, the phone stayed connected, Windows kept the AirMic input and the speaker defaults were unchanged.
-
-**Still to verify.** Repeat the [live phone check](#verify-the-phone-signal) on the final package with its assigned ID. Check intelligibility in a real call, Wi-Fi latency, long sessions, suspend and resume, and sustained USB capture after a Windows restart. Other Windows builds, recovery from driver failures and simultaneous use with other USB/IP software also need testing. The synthetic speech runs used a local sender and cannot measure phone-to-PC latency.
+A Float32-only USB descriptor enumerated on the test PC but failed to produce a Windows recording input. The PCM32 build passed shared Float32 and exclusive PCM32 capture, including channel separation, swapped tones, sub-16-bit levels, mute, resume, digital silence, disconnect and removal. See [test results](STUDIO.md#what-was-checked). Earlier live mono results do not establish native stereo or high-resolution capture on any Android phone.
 
 ## Before publishing the USB build
 
