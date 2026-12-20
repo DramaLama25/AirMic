@@ -85,7 +85,7 @@ if ($LASTEXITCODE -ne 0) { throw 'USB worker tests failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Phone and receiver integration test failed' }
 ~~~
 
-- Android host tests exercise QR rotation, address checks, TLS certificate pinning, authentication, gain, limiting and sample conversion. They use the downloaded ZXing JAR and generate a disposable test certificate under `airmic-private\test-*` in the checkout. Exclude this directory from releases.
+- Android host tests exercise QR rotation, address checks, TLS certificate pinning, authentication, gain, limiting, sample conversion, duplicate or delayed notification commands and the choice between identically named microphones. They use the downloaded ZXing JAR and generate a disposable test certificate under `airmic-private\test-*` in the checkout. Exclude this directory from releases.
 - Desktop language tests check all 11 menu entries, Windows locale matching, message placeholders and saved preferences. They use a temporary settings folder.
 - Receiver tests cover filters, virtual cable selection, buffering, mute, authentication, reconnects and local WAV and APK delivery. Regression checks simulate split audio blocks during mute, incomplete buffers across reconnects, similar speaker names, delayed APK timers and USB helper failures. The USB worker tests use a fake helper and leave Windows devices alone. Expect `OK` from the Python test runner.
 - The integration check runs a Java client against the Python receiver on loopback. Expect `PASS` and ten matching PCM blocks. It uses synthetic audio. Tests request separate, dynamically assigned ports for phone and APK connections so multiple runs can share a machine. The desktop app uses TCP 48765 and 48766.

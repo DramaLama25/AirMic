@@ -16,7 +16,7 @@ The Windows app, Android app, notification controls and [setup guides](docs/inst
 
 ## Choose where your voice goes
 
-The [public installation site](https://dramalama25.github.io/AirMic/) covers Windows 1.3. The [11 guides on this branch](docs/install/README.md) cover the private 1.4-dev build. The **1.4-dev USB test** on this branch uses the same Android 1.2 app. Windows sees a virtual USB microphone while your phone sends audio over Wi-Fi.
+The [public installation site](https://dramalama25.github.io/AirMic/) covers Windows 1.3. The [11 guides on this branch](docs/install/README.md) cover the private 1.4-dev build. This branch contains [Android 1.2.1](android/README.md) for testing the mute controls and external mic selection. It works with the existing Windows receiver. The separate Windows USB test package still includes Android 1.2. Windows sees a virtual USB microphone while your phone sends audio over Wi-Fi.
 
 | Destination | What you need |
 | --- | --- |

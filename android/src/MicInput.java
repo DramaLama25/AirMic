@@ -11,12 +11,12 @@ import java.util.List;
 import static android.media.AudioDeviceInfo.*;
 
 /** Separate the input device (which mic) from the preset (how to process it). */
-final class MicInput {
+final class MicInput implements InputChoice.Device {
     // These are also the keys stored by earlier versions. Never translate
     // the stored key or Android could lose the selection on a locale change.
     static final String PHONE = "Phone mic", SYSTEM = "Android default";
     static final String LEGACY = "Bluetooth headset";
-    static volatile String selected;
+    static volatile InputChoice selected;
     final String name;
     final AudioDeviceInfo device;
     final boolean bluetooth;
@@ -29,15 +29,23 @@ final class MicInput {
         this.bluetooth = bluetooth;
     }
 
-    static String load(Context c) {
-        if (selected == null)
-            selected = c.getSharedPreferences("mic", Context.MODE_PRIVATE).getString("input", PHONE);
-        return selected;
+    @Override public String name() { return name; }
+    @Override public int id() {
+        return device == null || PHONE.equals(name) ? InputChoice.NO_ID : device.getId();
     }
 
-    static void select(Context c, String name) {
-        selected = name;
-        c.getSharedPreferences("mic", Context.MODE_PRIVATE).edit().putString("input", name).apply();
+    static void load(Context c) {
+        if (selected == null) {
+            SharedPreferences p = c.getSharedPreferences("mic", Context.MODE_PRIVATE);
+            selected = InputChoice.restore(p.getString("input", PHONE), p.getBoolean("ambiguous", false));
+        }
+    }
+
+    static void select(Context c, InputChoice choice) {
+        selected = choice;
+        // Never persist an audio port ID. Android may reuse it after a reboot.
+        c.getSharedPreferences("mic", Context.MODE_PRIVATE).edit()
+                .putString("input", choice.name).putBoolean("ambiguous", choice.ambiguous).apply();
     }
 
     static boolean wireless(int type) {
@@ -95,13 +103,11 @@ final class MicInput {
         return choices;
     }
 
-    static MicInput find(Context c, String name) {
-        // Preferences store display names so users can reconnect later. Two
-        // identical models may share a name, in which case the first match wins.
-        // A missing selection must raise an error instead of opening another mic.
-        for (MicInput input : available(c))
-            if (input.name.equals(name)) return input;
-        throw new Unavailable();
+    static MicInput find(Context c, InputChoice selection) {
+        List<MicInput> choices = available(c);
+        int index = selection.resolve(choices);
+        if (index < 0) throw new Unavailable();
+        return choices.get(index);
     }
 
     int rate() {
