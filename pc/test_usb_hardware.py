@@ -1,8 +1,14 @@
 r"""Manual Windows integration test. Run only on a PC prepared for USB/IP.
 
     python pc/test_usb_hardware.py C:\path\to\airmic-usb.exe [--exclusive] [--measure-delay] [--low-latency]
+    python pc/test_usb_hardware.py --live-cadence 40
 
-Requires the receiver's Python dependencies and rnnoise.dll beside audio.py.
+For --live-cadence, leave Studio open with the USB mic active. Minimize and
+restore the receiver during the test. Only callback frame counts and timing
+are measured. No samples are retained, played or analyzed. A muted stream
+also has a clock, so passing this check alone cannot prove audible speech.
+
+The helper mode requires the receiver's dependencies and rnnoise.dll beside audio.py.
 Close other AirMic sessions first. The helper temporarily attaches a USB mic.
 Only synthetic tones travel over loopback. Nothing is played or saved. The test
 never requests the default input and never changes Windows privacy or volume.
@@ -79,6 +85,53 @@ def wait_for_device(sd, present, timeout):
             raise RuntimeError("AirMic input did not appear" if present else
                                "AirMic still enumerates after helper exit. Check USB/IP attachment.")
         time.sleep(.5)
+
+
+def live_cadence(sd, seconds):
+    """Compare shared WASAPI delivery with the PC clock on an existing Studio input."""
+    device = wait_for_device(sd, True, 0)
+    index = device["index"]
+    require(isinstance(index, int) and index >= 0, "Refusing an implicit input device")
+    rate = device["default_samplerate"]
+    require(math.isfinite(rate) and rate > 0, "Invalid WASAPI sample rate")
+    frames = warnings = 0
+
+    def count(_data, size, _timing, status):
+        nonlocal frames, warnings
+        frames += size
+        if status:
+            warnings += 1
+
+    # Keep audio out of the measurement. Client.collect copies sample data
+    # for the synthetic tone checks, which is unnecessary with a live phone.
+    with sd.RawInputStream(device=index, samplerate=rate, channels=2, dtype="float32",
+                           blocksize=0, latency="high", callback=count) as stream:
+        time.sleep(.5)
+        require(frames > 0, "No WASAPI callbacks during warmup")
+        print("Counting frames. Minimize and restore Studio during the test.", flush=True)
+        start, first, initial_warnings = time.perf_counter(), frames, warnings
+        previous, before = start, first
+        worst = 1.0
+        for i in range(1, seconds + 1):
+            time.sleep(1)
+            now, current, flags = time.perf_counter(), frames, warnings
+            require(stream.active, f"WASAPI capture stopped in interval {i}")
+            elapsed = now - start
+            audio = (current - first) / rate
+            ratio = (current - before) / (rate * (now - previous))
+            if abs(ratio - 1) > abs(worst - 1):
+                worst = ratio
+            print(f"{i:3d}  {audio:.3f} s delivered / {elapsed:.3f} s elapsed  "
+                  f"interval {ratio:.1%}  overall {audio / elapsed:.1%}", flush=True)
+            previous, before = now, current
+
+    # Shared audio arrives in bursts. Allow scheduling jitter at boundaries,
+    # but catch a slow minimized period even in a long otherwise healthy run.
+    require(flags == initial_warnings, f"{flags - initial_warnings} WASAPI callback warnings")
+    require(.90 <= worst <= 1.10 and .98 <= audio / elapsed <= 1.02,
+            f"WASAPI delivered {audio / elapsed:.1%} of real time (expected 98-102%). "
+            f"Worst interval {worst:.1%} (expected 90-110%).")
+    print(f"PASS: {current - first} stereo frames at {rate:g} Hz over {elapsed:.3f} s.")
 
 
 @contextmanager
@@ -417,12 +470,25 @@ def exercise(receiver, send, clients, measure=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("helper", type=Path, help="Trusted local airmic-usb.exe")
-    parser.add_argument("--timeout", type=int, default=35, help="Seconds per attach or detach step")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("helper", type=Path, nargs="?", help="Trusted local airmic-usb.exe")
+    mode.add_argument("--live-cadence", type=int, metavar="SECONDS",
+                      help="Count frames on the existing Studio input without attaching a device")
+    parser.add_argument("--timeout", type=int, help="Seconds per attach or detach step (default 35)")
     parser.add_argument("--exclusive", action="store_true", help="Also test native PCM32 capture")
     parser.add_argument("--measure-delay", action="store_true", help="Time local TLS send to WASAPI callback")
     parser.add_argument("--low-latency", action="store_true", help="Test adaptive fast-start USB buffering")
     args = parser.parse_args()
+    if args.live_cadence is not None:
+        if args.timeout is not None or args.exclusive or args.measure_delay or args.low_latency:
+            parser.error("--live-cadence cannot be combined with helper options")
+        if sys.platform != "win32" or args.live_cadence < 1:
+            parser.error("--live-cadence requires Windows and a positive duration in seconds")
+        import sounddevice as sd
+        return live_cadence(sd, args.live_cadence)
+
+    if args.timeout is None:
+        args.timeout = 35
     exe = args.helper.resolve()
     if sys.platform != "win32" or not exe.is_file() or exe.suffix.lower() != ".exe" or args.timeout < 1:
         parser.error("Use Windows, a local helper EXE and a positive timeout")

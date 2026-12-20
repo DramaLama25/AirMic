@@ -23,7 +23,7 @@ from i18n import Labels, preference, save_preference
 from qr_view import FullQr, _MonitorInfo, enlarge, expand_icon, qr_image
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.4.1 · Experimental"
+VERSION = "Studio 0.4.2 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -89,8 +89,15 @@ class App(ui.CTk):
         self.t = Labels(preference())
         self.words = []
         geometry, compact = startup_layout(self)
+        # A non-resizable Tk window can still restore to the system minimum
+        # (just the caption). Give Windows the actual scaled client bounds.
+        self._layout_size = geometry.partition("+")[0]
+        width, height = map(int, self._layout_size.split("x"))
+        self.minsize(width, height)
+        self.maxsize(width, height)
         self.geometry(geometry)
         self.resizable(False, False)
+        self.bind("<Map>", self._on_map, add="+")
         self.configure(fg_color=theme.BACKGROUND)
         self.iconbitmap(str(HOME / "AirMic.ico"))
         self.addresses = networks()
@@ -217,6 +224,16 @@ class App(ui.CTk):
         self.echo_status = self.label(self, "", 390, footer + 25, 12, theme.SUBTLE, width=470)
         self.apply_language(self.t.selection)
         self.after(200, self.start)
+
+    def _on_map(self, event):
+        if event.widget is self:
+            self.after_idle(self._restore_layout)
+
+    def _restore_layout(self):
+        # Reapply logical dimensions after restore events settle. Omitting
+        # startup coordinates keeps the user's chosen monitor and position.
+        if self.state() == "normal":
+            self.geometry(self._layout_size)
 
     def label(self, parent, key, x, y, size=14, color=theme.TEXT, bold=False, **kwargs):
         view = ui.CTkLabel(parent, text="", text_color=color, height=size+6, **kwargs)

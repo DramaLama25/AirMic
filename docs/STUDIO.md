@@ -1,4 +1,4 @@
-# AirMic Studio 0.4.1 for Windows and Android
+# AirMic Studio 0.4.2 for Windows and 0.4.1 for Android
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
@@ -8,14 +8,14 @@ Use your phone as a stereo microphone in Windows, or send a live audio stream to
 
 ## Updating from an earlier Studio build
 
-Install **0.4.1 on both devices**. Close the old Windows receiver, open the new EXE and use **Get Android app** to update the existing Studio installation. Your mic preferences stay on the phone. Pair again with the new receiver. Windows chooses a more compact layout at launch when the full window would put the connection readings below the usable screen.
+**Update Windows to 0.4.2. Keep Android on 0.4.1.** Close the old receiver, open the new EXE and pair again. The Windows update addresses slow USB microphone delivery while minimized and restores the controls if Windows shrinks the receiver to its title bar. The compact layout still keeps the connection readings on screen.
 
-This update prevents queued microphone audio from playing after a PC unmute. The phone reopens its recorder before resuming, so expect a short pause. An older APK cannot clear its recorder on request. With mixed versions, use the phone’s **Stop** button before a private conversation.
+The Android 0.4.1 app reopens its recorder after a PC unmute to prevent queued sound from playing when you resume. Expect a short pause. If your APK predates 0.4.1, use the phone’s **Stop** button before a private conversation.
 
 ## First connection
 
 1. Close the other Windows receiver and open **AirMic-Studio.exe**. Python is bundled. Use a trusted private network. The receiver starts in stream-only mode and does not play through your speakers.
-2. Update both sides to **Studio 0.4.1**. The new uncompressed format needs the new Windows receiver. Choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
+2. If you need the Android app, choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** (0.4.1) on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
 3. Put both devices on the same home network. Ethernet on the PC works too. For a wired connection, use a USB data cable, tap **Set up USB**, turn on Android USB tethering, then choose the new network in the Windows receiver. Tethering may use mobile data. Android USB debugging is unnecessary.
 4. Tap the nearby PC shown in Studio. Check the entire 12-character PC ID and six-digit code on **both** screens. If they match, tap **OK** on Android, then **Allow** on Windows within 30 seconds. Decline any unexpected or mismatched request. You can also scan the pairing QR inside Studio.
 5. On the phone tap **Start microphone** and allow microphone access. Check the phone meter and the format displayed while live. Pairing alone never starts a recording.
@@ -91,10 +91,17 @@ The local WAV remains Float32 regardless of stream depth. The USB helper convert
 
 ## What was checked
 
+### Windows 0.4.2 with Android 0.4.1
+
+- On the same Windows 11 PC, a phone streamed 48 kHz stereo PCM24 over Wi-Fi with DeepFilterNet and the 90 Hz low cut enabled. The receiver restored to its full layout twice at 250% display scaling. The phone stayed connected and the Windows input stayed selected.
+- During the first minimize and restore cycle, the [frame count test](DRIVER.md#check-audio-delivery-while-minimized) measured 40.010 seconds of audio in 40.013 seconds. Two simultaneous readers using WASAPI and MME also kept pace. The second cycle delivered 45.000 seconds in 45.001 seconds.
+- Frame counts include silence. An eight-second check during the first cycle contained 300 ms of all-zero blocks. The second cycle contained 70 ms in total, with some while the window was visible. These measurements do not identify the source of the silence or establish end-to-end delay.
+
 ### Studio 0.4.1
 
 - The signed APK on an Android 15 emulator paired with an isolated Windows receiver. Live PCM16, PCM24 and Float32 changes, mute, resume and stop kept the same session until disconnect. The APK’s Opus test sent separate tones, swapped channels and exercised mute, loss reporting and round-trip readings. The Windows test used a loopback connection with no physical audio device. Emulator timings cannot predict your Wi-Fi delay.
-- Automated checks cover missing and late Opus packets, short outages, stale readings, split PCM frames, quick mute cycles, mixed input routes and very quiet samples that round to zero. The actual Windows audio endpoint on this build still needs a fresh test with a physical phone.
+- On a physical phone, switching from Float32 to PCM16 and then PCM24 kept the same connection. The Windows input received distinct stereo samples in each format, went silent during PC mute and resumed afterward. On this PC, minimizing the 0.4.1 receiver reduced delivery to about 72% of real time in two Windows clients. The window could also restore as a title bar.
+- Automated checks cover missing and late Opus packets, short outages, stale readings, split PCM frames, quick mute cycles, mixed input routes and very quiet samples that round to zero.
 - A Java client using the Android encoder and Windows receiver exchanged 4,800 synthetic stereo frames over encrypted loopback. Every unfiltered Float32 sample matched, including detail below a 16-bit step. The same test switched between mono and stereo at all three stream depths and verified a round-trip reading.
 
 ### Earlier Studio hardware checks

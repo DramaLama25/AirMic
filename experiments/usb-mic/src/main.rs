@@ -20,11 +20,41 @@ use usbip_audio::{
 };
 use windows_sys::Win32::{
     Foundation::{GetLastError, ERROR_ALREADY_EXISTS},
-    System::Threading::CreateMutexW,
+    System::Threading::{
+        CreateMutexW, GetCurrentProcess, ProcessPowerThrottling, SetProcessInformation,
+        PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        PROCESS_POWER_THROTTLING_STATE,
+    },
 };
 
 const BUS: &str = "1-1";
 const HIDDEN: u32 = 0x08000000;
+
+// usbip-audio asks for a 1 ms timer in Server::start. When the receiver
+// is hidden, Windows 11 can coalesce those waits into ~15.6 ms ticks.
+// Keep the request effective only in this short-lived USB process.
+fn honor_audio_timer() -> io::Result<()> {
+    let policy = PROCESS_POWER_THROTTLING_STATE {
+        Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        ControlMask: PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION,
+        StateMask: 0,
+    };
+    // SAFETY: the pseudo-handle is our own process. The initialized Win32
+    // structure remains valid for the duration of this synchronous call.
+    let ok = unsafe {
+        SetProcessInformation(
+            GetCurrentProcess(),
+            ProcessPowerThrottling,
+            std::ptr::from_ref(&policy).cast(),
+            size_of_val(&policy) as u32,
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 fn config() -> Uac2Config {
     Uac2Config {
         vendor_id: 0x1209,
@@ -64,6 +94,10 @@ fn main() -> Result<(), String> {
         .skip(1)
         .any(|arg| arg == "--low-latency");
     let audio = Arc::new(Audio::new(low_latency));
+    if let Err(error) = honor_audio_timer() {
+        // Older Windows builds may not support the timer policy.
+        eprintln!("USB timer policy unavailable: {error}");
+    }
     let server = Server::start(0, Arc::new(MonotonicClock::new())).map_err(|e| e.to_string())?;
     let device = Arc::new(Guard::new(
         Uac2Device::new(config(), audio.clone())?,

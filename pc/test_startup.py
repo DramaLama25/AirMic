@@ -98,6 +98,35 @@ class StartupTests(unittest.TestCase):
     def test_standard_layout(self):
         self.check_layout(682, 1.0)
 
+    def check_window_restore(self, height, scale):
+        size = f"888x{height}"
+        self.enterContext(patch.object(app.ui.ScalingTracker, "get_window_dpi_scaling", return_value=scale))
+        with patch.object(app, "startup_layout", return_value=(size + "+75+45", height < 682)):
+            window = self.open_receiver(True)
+        window.update_idletasks()
+        pixels = (int(888 * scale), int(height * scale))
+        self.assertEqual(window.wm_minsize(), pixels)
+        self.assertEqual(window.wm_maxsize(), pixels)
+        # Exercise the actual Tk binding while keeping the test window hidden.
+        with patch.object(window, "geometry", wraps=window.geometry) as geometry:
+            window.event_generate("<Map>")
+            window.update_idletasks()
+            geometry.assert_not_called()
+            with patch.object(window, "state", return_value="normal"):
+                window.left.event_generate("<Map>")
+                window.update_idletasks()
+                geometry.assert_not_called()
+                window.event_generate("<Map>")
+                window.update_idletasks()
+                geometry.assert_called_once_with(size)  # Keep the user's current position.
+        self.assertFalse(window.winfo_ismapped())
+
+    def test_restore_high_dpi(self):
+        self.check_window_restore(682, 2.5)
+
+    def test_restore_compact(self):
+        self.check_window_restore(630, 1.5)
+
     def test_speech_defaults_and_manual_override(self):
         window = self.open_receiver(True)
         self.assertEqual(window.backend.get(), "DeepFilterNet")

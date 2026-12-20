@@ -44,7 +44,7 @@ If you have no `py` launcher, substitute the full path of a Python 3.12 x64 exec
 
 ## 2. Build the native audio codecs and Android APK
 
-Studio 0.4.1 uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
+Studio uses [Xiph.Org Opus 1.6.1](https://opus-codec.org/downloads/) for the optional compressed transport. Both builds check the source archive against Xiph’s published SHA-256. Install the [Android NDK](https://developer.android.com/ndk/downloads) (tested with r30), CMake 3.31, Ninja and Visual Studio 2022 Build Tools with Desktop development with C++, CMake tools and the Windows SDK. Put CMake and Ninja on PATH or pass their absolute executable paths using the Android script’s -CMake and -Ninja options. Run these commands in the same PowerShell session after adjusting the NDK location.
 
 ~~~powershell
 $ndk = Join-Path $sdk 'ndk\30.0.16248370'
@@ -89,7 +89,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Android contrast checks failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Desktop language tests failed' }
 & $python .\pc\test_theme.py
 if ($LASTEXITCODE -ne 0) { throw 'Desktop contrast tests failed' }
-foreach ($test in 'test_routes', 'test_pcm_stream', 'test_link_stats', 'test_startup', 'test_qr_view', 'test_nearby', 'test_input_setup') {
+foreach ($test in 'test_usb_cadence', 'test_routes', 'test_pcm_stream', 'test_link_stats', 'test_startup', 'test_qr_view', 'test_nearby', 'test_input_setup') {
     & $python ".\pc\$test.py"
     if ($LASTEXITCODE -ne 0) { throw "$test failed" }
 }
@@ -161,5 +161,7 @@ if ($LASTEXITCODE) { throw 'Real model test failed' }
 .\pc\build.ps1 -Python $python -Apk $apk -UsbHelper $helper -DenoiseHelper $denoise
 Get-FileHash -Algorithm SHA256 -LiteralPath $apk, $exe
 ~~~
+
+For this Windows 0.4.2 fix, bundle the unchanged Studio 0.4.1 APK. Run the [minimize and restore test](docs/DRIVER.md#check-audio-delivery-while-minimized) with the packaged receiver.
 
 Name the private copies **AirMic-Studio.exe** and **AirMic-Studio.apk**. The APK embedded as `AirMic.apk` is the same Studio package. Omit `-UsbHelper` for a driver-free build. Omit `-DenoiseHelper` to use RNNoise alone. Check the [driver prerequisites](docs/DRIVER.md#reproduce-the-private-test) before using the optional hardware test. Never redistribute binaries with the shared test USB ID. The Windows EXE is unsigned.

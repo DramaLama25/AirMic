@@ -61,6 +61,14 @@ Append `--measure-delay` to time synthetic markers from the local TLS send to Wi
 
 The test opens only the explicitly named Studio input. It requires two simultaneous shared clients. The optional `--exclusive` step also checks native PCM32. No test recording is written to disk. Check that the input disappears afterward. Run the EXE separately for the [live phone check](#verify-the-phone-signal).
 
+## Check audio delivery while minimized
+
+The USB server requests a 1 ms timer for its audio transfers. Windows 11 can ignore that request when the receiver is hidden. Starting with Windows Studio 0.4.2, the USB helper asks Windows to [honor its timer request](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setprocessinformation) for the lifetime of the helper. This can increase power use while the USB input is attached. It leaves the system power plan alone. Older systems that reject this option continue with their normal timer behavior.
+
+With the receiver running in USB mic mode, start the phone mic and run `python pc/test_usb_hardware.py --live-cadence 40`. Keep the receiver visible for the first 10 seconds, minimize it for 20 seconds, then restore it for the last 10. Check that the full controls return. Repeat with another window covering the receiver.
+
+This mode opens only the existing AirMic Studio input and counts frames without saving audio. Expect about 48,000 stereo frames each second throughout the check. Check the level and channel separation separately. A device can supply silence at the correct rate.
+
 ## Results and limitations
 
 A Float32-only USB descriptor enumerated on the test PC but failed to produce a Windows recording input. The 0.2 and 0.3 packaged builds passed Opus from the x86_64 Android emulator through two Windows capture clients. The PCM32 build passed shared Float32 and exclusive PCM32 capture, including channel separation, swapped tones, sub-16-bit levels, mute, resume, digital silence, disconnect and removal. See [test results](STUDIO.md#what-was-checked). Earlier live mono results do not establish native stereo or high-resolution capture on any Android phone.

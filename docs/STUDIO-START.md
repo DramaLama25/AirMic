@@ -1,4 +1,4 @@
-# AirMic Studio 0.4.1
+# AirMic Studio · Windows 0.4.2 / Android 0.4.1
 
 [English](#en) · [简体中文](#zh) · [हिन्दी](#hi) · [Español](#es) · [العربية](#ar) · [Français](#fr) · [বাংলা](#bn) · [Português do Brasil](#pt) · [Русский](#ru) · [اردو](#ur) · [Bahasa Indonesia](#id)
 
@@ -8,7 +8,7 @@
 
 **Private test only.** Do not redistribute this build. Its virtual microphone uses the shared [USB test VID/PID 1209:0002](https://pid.codes/1209/0002/), which is reserved for internal testing.
 
-1. Open `AirMic-Studio.exe` on Windows and install `AirMic-Studio.apk` on Android. Use Studio 0.4.1 on both devices and connect them to the same trusted network. The PC starts with playback off.
+1. Open `AirMic-Studio.exe` on Windows and install `AirMic-Studio.apk` on Android. Use 0.4.2 on Windows and 0.4.1 on Android. Connect both devices to the same trusted network. The PC starts with playback off.
    - To get the APK, connect both devices to the same trusted Wi-Fi and click **Get Android app** on Windows. Within 5 minutes, scan the download QR code with your phone’s usual camera app. After installation, click **Back to pairing** on Windows.
    - To show either QR code full screen, click the four-corner icon or the code itself, or press `F11`. Press `Esc` to return.
 2. **Optional Windows microphone.** If USBip is missing on Windows x64, stop file transfers first. USB devices, including external drives, may reconnect. Click **Set up USB mic** and confirm the download of USBip 0.9.8.1. Approve the installer as administrator, then restart Windows manually and reopen Studio. Skip this step for WAV.
@@ -27,7 +27,7 @@ For local WAV audio without a driver, click **Copy local stream URL** and open t
 
 **仅限内部测试，请勿分发此版本。** 虚拟麦克风使用的 [USB 标识 1209:0002](https://pid.codes/1209/0002/) 是共用的测试标识。
 
-1. 在 Windows 上运行 `AirMic-Studio.exe`，在安卓手机上安装 `AirMic-Studio.apk`。两端都使用 Studio 0.4.1，并连接到同一个可信网络。电脑默认不播放麦克风的声音。
+1. 在 Windows 上运行 `AirMic-Studio.exe`，在安卓手机上安装 `AirMic-Studio.apk`。电脑端用 0.4.2，安卓端用 0.4.1。请将两台设备连到同一个可信网络。电脑默认不播放麦克风的声音。
    - 如需下载安装包，让手机和电脑连上同一个可信的 Wi-Fi，在 Windows 上点 **获取安卓应用**。请在 5 分钟内用手机自带的相机扫描下载二维码。安装后，在电脑上点 **返回配对**。
    - 两个二维码都能全屏显示。点击四角展开图标或二维码，也可以按 `F11`。按 `Esc` 返回。
 2. **可选，设置 Windows 麦克风。** 如果 Windows x64 上还没有 USBip，请先停止文件传输。外接硬盘等 USB 设备可能会断开后重新连接。点击 **设置 USB 麦克风**，确认下载 USBip 0.9.8.1，授权安装程序以管理员身份运行。安装完成后，手动重启 Windows，再打开 Studio。只用 WAV 音频流可跳过此步。
@@ -46,7 +46,7 @@ Windows 端默认开启 DeepFilterNet 降噪和 90 Hz 低切滤波器。RTT 表�
 
 **सिर्फ़ निजी परीक्षण के लिए। इस बिल्ड को किसी और को न दें।** इसके वर्चुअल माइक की [USB आईडी 1209:0002](https://pid.codes/1209/0002/) कई प्रोजेक्ट इस्तेमाल करते हैं। यह सिर्फ़ आंतरिक परीक्षण के लिए है।
 
-1. Windows पर `AirMic-Studio.exe` खोलें और Android पर `AirMic-Studio.apk` इंस्टॉल करें। दोनों पर Studio 0.4.1 इस्तेमाल करें और उन्हें एक ही भरोसेमंद नेटवर्क से जोड़ें। शुरुआत में कंप्यूटर के स्पीकर पर माइक की आवाज़ नहीं आती।
+1. Windows पर `AirMic-Studio.exe` खोलें और Android पर `AirMic-Studio.apk` इंस्टॉल करें। Windows पर 0.4.2 और Android पर 0.4.1 इस्तेमाल करें। दोनों डिवाइस को एक ही भरोसेमंद नेटवर्क से जोड़ें। शुरुआत में कंप्यूटर के स्पीकर पर माइक की आवाज़ नहीं आती।
    - APK डाउनलोड करने के लिए दोनों डिवाइस को एक ही भरोसेमंद वाई-फ़ाई से जोड़ें और Windows पर **Android ऐप पाएँ** पर क्लिक करें। 5 मिनट के अंदर फ़ोन के कैमरा ऐप से डाउनलोड का QR कोड स्कैन करें। इंस्टॉल करने के बाद कंप्यूटर पर **वापस जाएँ** पर क्लिक करें।
    - किसी भी QR कोड को पूरी स्क्रीन पर देखने के लिए चार कोनों वाले आइकन या कोड पर क्लिक करें या `F11` दबाएँ। लौटने के लिए `Esc` दबाएँ।
 2. **Windows में माइक सेट अप करना वैकल्पिक है।** अगर Windows x64 पर USBip नहीं है, तो पहले फ़ाइल ट्रांसफ़र रोक दें। बाहरी ड्राइव समेत USB डिवाइस का कनेक्शन टूटकर फिर जुड़ सकता है। **USB माइक सेट अप करें** पर क्लिक करें और USBip 0.9.8.1 डाउनलोड करने की अनुमति दें। इंस्टॉलर को एडमिन की अनुमति दें। इंस्टॉलेशन के बाद खुद Windows रीस्टार्ट करें और Studio दोबारा खोलें। सिर्फ़ WAV के लिए यह चरण छोड़ दें।
@@ -65,7 +65,7 @@ Windows पर शोर घटाने के लिए DeepFilterNet और 9
 
 **Solo para pruebas privadas. No distribuyas esta versión.** El micrófono virtual usa el [identificador USB 1209:0002](https://pid.codes/1209/0002/), compartido y reservado para pruebas internas.
 
-1. Abre `AirMic-Studio.exe` en Windows e instala `AirMic-Studio.apk` en Android. Usa Studio 0.4.1 en ambos y conéctalos a la misma red de confianza. Al iniciar, el PC no reproduce el sonido del micrófono.
+1. Abre `AirMic-Studio.exe` en Windows e instala `AirMic-Studio.apk` en Android. Usa la versión 0.4.2 en Windows y la 0.4.1 en Android. Conecta ambos dispositivos a la misma red de confianza. Al iniciar, el PC no reproduce el sonido del micrófono.
    - Para descargar el APK, conecta ambos dispositivos a la misma wifi de confianza y haz clic en **Descargar para Android** en Windows. Tienes 5 minutos para escanear el QR de descarga con la cámara habitual del teléfono. Tras instalar la app, haz clic en **Volver al QR** en el PC.
    - Para ver cualquiera de los dos QR a pantalla completa, haz clic en el icono de las cuatro esquinas o en el propio código, o pulsa `F11`. Pulsa `Esc` para volver.
 2. **Micrófono de Windows opcional.** Si falta USBip en Windows x64, detén las transferencias de archivos. Los dispositivos USB, incluidos los discos externos, podrían desconectarse y volver a conectarse. Pulsa **Configurar micrófono USB** y autoriza la descarga de USBip 0.9.8.1. Dale permisos de administrador al instalador. Al terminar, reinicia Windows manualmente y vuelve a abrir Studio. Para usar WAV, omite este paso.
@@ -84,7 +84,7 @@ Para recibir WAV sin instalar el controlador, pulsa **Copiar URL del flujo local
 
 **للاختبار الخاص فقط. لا توزّع هذا الإصدار.** يستخدم الميكروفون الافتراضي [معرّف USB المشترك 1209:0002](https://pid.codes/1209/0002/) المخصّص للاختبارات الداخلية.
 
-1. افتح `AirMic-Studio.exe` على Windows وثبّت `AirMic-Studio.apk` على هاتف Android. استخدم Studio 0.4.1 على كلا الجهازين ووصّلهما بالشبكة الموثوقة نفسها. عند بدء التشغيل، لن تسمع صوت الميكروفون عبر مكبّرات الكمبيوتر.
+1. افتح `AirMic-Studio.exe` على Windows وثبّت `AirMic-Studio.apk` على هاتف Android. استخدم الإصدار 0.4.2 على Windows والإصدار 0.4.1 على Android. وصّل الجهازين بالشبكة الموثوقة نفسها. عند بدء التشغيل، لن تسمع صوت الميكروفون عبر مكبّرات الكمبيوتر.
    - لتنزيل ملف APK، وصّل الجهازين بشبكة Wi-Fi موثوقة واحدة وانقر على **تنزيل تطبيق أندرويد** في Windows. امسح رمز QR للتنزيل بكاميرا الهاتف العادية خلال 5 دقائق. بعد التثبيت، انقر على **العودة للإقران** على الكمبيوتر.
    - لعرض أيّ من الرمزين بملء الشاشة، انقر على أيقونة الزوايا الأربع أو على الرمز نفسه، أو اضغط على `F11`. للعودة، اضغط على `Esc`.
 2. **إعداد ميكروفون Windows اختياري.** إذا لم يكن USBip مثبّتًا على Windows x64، فأوقف نقل الملفات أولًا. قد ينقطع اتصال أجهزة USB، بما فيها وحدات التخزين الخارجية، ثم يعود. انقر على **إعداد ميكروفون USB** ووافق على تنزيل USBip 0.9.8.1. امنح برنامج التثبيت صلاحيات المسؤول، ثم أعد تشغيل Windows يدويًا وافتح Studio من جديد. يمكنك تخطّي هذه الخطوة إذا اخترت بث WAV.
@@ -103,7 +103,7 @@ Para recibir WAV sin instalar el controlador, pulsa **Copiar URL del flujo local
 
 **Essai privé uniquement. Ne diffusez pas cette version.** Le micro virtuel utilise [l’identifiant USB partagé 1209:0002](https://pid.codes/1209/0002/), réservé aux essais internes.
 
-1. Ouvrez `AirMic-Studio.exe` sous Windows et installez `AirMic-Studio.apk` sur Android. Utilisez Studio 0.4.1 sur les deux appareils et connectez-les au même réseau de confiance. Au démarrage, le son du micro ne sort pas des haut-parleurs du PC.
+1. Ouvrez `AirMic-Studio.exe` sous Windows et installez `AirMic-Studio.apk` sur Android. Utilisez la version 0.4.2 sous Windows et la version 0.4.1 sur Android. Connectez les deux appareils au même réseau de confiance. Au démarrage, le son du micro ne sort pas des haut-parleurs du PC.
    - Pour télécharger l’APK, connectez les deux appareils au même réseau Wi-Fi de confiance et cliquez sur **Appli Android** sous Windows. Vous avez 5 minutes pour scanner le QR code de téléchargement avec l’appareil photo du téléphone. Après l’installation, cliquez sur **Retour à l’association** sur le PC.
    - Pour afficher l’un ou l’autre des QR codes en plein écran, cliquez sur l’icône à quatre coins ou sur le code lui-même, ou appuyez sur `F11`. Appuyez sur `Échap` (`Esc`) pour revenir.
 2. **Micro Windows facultatif.** Si USBip manque sous Windows x64, arrêtez les transferts de fichiers. Les périphériques USB, y compris les disques externes, peuvent se déconnecter puis se reconnecter. Cliquez sur **Configurer le micro USB** et autorisez le téléchargement d’USBip 0.9.8.1. Accordez les droits d’administrateur au programme d’installation. Une fois l’installation terminée, redémarrez Windows manuellement et rouvrez Studio. Pour le flux WAV, passez cette étape.
@@ -122,7 +122,7 @@ Pour recevoir le flux WAV sans pilote, cliquez sur **Copier l’URL du flux loca
 
 **শুধু ব্যক্তিগত পরীক্ষার জন্য। এই সংস্করণটি কাউকে দেবেন না।** ভার্চুয়াল মাইকের [USB আইডি 1209:0002](https://pid.codes/1209/0002/) একাধিক প্রকল্পে ব্যবহৃত হয়। এটি শুধু অভ্যন্তরীণ পরীক্ষার জন্য সংরক্ষিত।
 
-1. Windows-এ `AirMic-Studio.exe` খুলুন আর Android ফোনে `AirMic-Studio.apk` ইনস্টল করুন। দুটোতেই Studio 0.4.1 ব্যবহার করুন এবং একই বিশ্বস্ত নেটওয়ার্কে যুক্ত করুন। শুরুতে কম্পিউটারের স্পিকারে মাইকের শব্দ শোনা যাবে না।
+1. Windows-এ `AirMic-Studio.exe` খুলুন আর Android ফোনে `AirMic-Studio.apk` ইনস্টল করুন। Windows-এ 0.4.2 আর Android-এ 0.4.1 ব্যবহার করুন এবং একই বিশ্বস্ত নেটওয়ার্কে যুক্ত করুন। শুরুতে কম্পিউটারের স্পিকারে মাইকের শব্দ শোনা যাবে না।
    - APK ডাউনলোড করতে ফোন আর কম্পিউটার একই বিশ্বস্ত ওয়াই-ফাই নেটওয়ার্কে যুক্ত করে Windows-এ **Android অ্যাপ নিন** বেছে নিন। ৫ মিনিটের মধ্যে ফোনের নিজস্ব ক্যামেরা অ্যাপ দিয়ে ডাউনলোডের QR কোড স্ক্যান করুন। ইনস্টল করার পর কম্পিউটারে **সংযোগে ফিরুন** বেছে নিন।
    - যেকোনো একটি QR কোড পুরো স্ক্রিনে দেখতে চার কোণার আইকনে বা কোডটিতে ক্লিক করুন, অথবা `F11` চাপুন। ফিরতে `Esc` চাপুন।
 2. **Windows-এ মাইক সেট আপ করা ঐচ্ছিক।** Windows x64-এ USBip না থাকলে আগে ফাইল ট্রান্সফার থামান। এক্সটার্নাল ড্রাইভসহ USB ডিভাইসগুলোর সংযোগ বিচ্ছিন্ন হয়ে আবার যুক্ত হতে পারে। **USB মাইক সেট আপ করুন** বেছে নিয়ে USBip 0.9.8.1 ডাউনলোডের অনুমতি দিন। ইনস্টলারকে অ্যাডমিনের অনুমতি দিন। কাজ শেষ হলে নিজে Windows রিস্টার্ট করে আবার Studio খুলুন। শুধু WAV ব্যবহার করলে এই ধাপটি বাদ দিন।
@@ -141,7 +141,7 @@ Windows-এ শুরু থেকেই শব্দ কমানোর জন�
 
 **Somente para testes privados. Não redistribua esta versão.** O microfone virtual usa o [identificador USB compartilhado 1209:0002](https://pid.codes/1209/0002/), reservado para testes internos.
 
-1. Abra `AirMic-Studio.exe` no Windows e instale `AirMic-Studio.apk` no Android. Use o Studio 0.4.1 nos dois aparelhos e conecte ambos à mesma rede de confiança. Ao iniciar, o PC não reproduz o áudio do microfone.
+1. Abra `AirMic-Studio.exe` no Windows e instale `AirMic-Studio.apk` no Android. Use a versão 0.4.2 no Windows e a 0.4.1 no Android. Conecte os dois aparelhos à mesma rede de confiança. Ao iniciar, o PC não reproduz o áudio do microfone.
    - Para baixar o APK, conecte o celular e o PC à mesma rede Wi-Fi de confiança e clique em **Baixar para Android** no Windows. Você tem 5 minutos para ler o QR code de download com a câmera do celular. Depois de instalar o app, clique em **Voltar ao pareamento** no PC.
    - Para ver qualquer um dos dois QR codes em tela cheia, clique no ícone de quatro cantos ou no próprio código, ou pressione `F11`. Para voltar, pressione `Esc`.
 2. **Microfone do Windows opcional.** Se o USBip ainda não estiver instalado no Windows x64, interrompa as transferências de arquivos. Dispositivos USB, inclusive discos externos, podem se desconectar e voltar a se conectar. Clique em **Configurar microfone USB** e autorize o download do USBip 0.9.8.1. Dê permissão de administrador ao instalador. Depois da instalação, reinicie o Windows manualmente e abra o Studio de novo. Se for usar WAV, pule esta etapa.
@@ -160,7 +160,7 @@ Para receber WAV sem instalar o driver, clique em **Copiar URL do fluxo local** 
 
 **Только для закрытого тестирования. Не распространяйте эту сборку.** Виртуальный микрофон использует [общий тестовый идентификатор USB 1209:0002](https://pid.codes/1209/0002/). Он зарезервирован для внутренних испытаний.
 
-1. В Windows запустите `AirMic-Studio.exe`, а на Android установите `AirMic-Studio.apk`. На обоих устройствах нужна версия Studio 0.4.1. Подключите их к одной доверенной сети. По умолчанию звук с телефона на колонки не выводится.
+1. В Windows запустите `AirMic-Studio.exe`, а на Android установите `AirMic-Studio.apk`. Для Windows нужна версия 0.4.2, для Android — 0.4.1. Подключите их к одной доверенной сети. По умолчанию звук с телефона на колонки не выводится.
    - Чтобы скачать APK, подключите оба устройства к одной доверенной сети Wi-Fi и нажмите **Скачать для Android** в Windows. В течение 5 минут отсканируйте QR-код для скачивания обычной камерой телефона. После установки нажмите **К подключению** на ПК.
    - Чтобы открыть любой из двух QR-кодов на весь экран, щёлкните по значку с четырьмя уголками или по самому коду либо нажмите `F11`. Для возврата нажмите `Esc`.
 2. **Для звонков можно настроить микрофон в Windows.** Если на компьютере с Windows x64 нет USBip, сначала остановите передачу файлов. USB-устройства, в том числе внешние диски, могут переподключиться. Нажмите **Настроить USB-микрофон** и подтвердите загрузку USBip 0.9.8.1. Разрешите запуск установщика с правами администратора. После установки вручную перезагрузите Windows и снова откройте Studio. Для потока WAV этот шаг можно пропустить.
@@ -179,7 +179,7 @@ Para receber WAV sem instalar o driver, clique em **Copiar URL do fluxo local** 
 
 **صرف نجی جانچ کے لیے۔ یہ ورژن کسی اور کو نہ دیں۔** ورچوئل مائیک کی [مشترکہ USB آئی ڈی 1209:0002](https://pid.codes/1209/0002/) صرف اندرونی جانچ کے لیے مختص ہے۔
 
-1. Windows پر `AirMic-Studio.exe` کھولیں اور Android فون پر `AirMic-Studio.apk` انسٹال کریں۔ دونوں پر Studio 0.4.1 استعمال کریں اور انہیں ایک ہی قابلِ اعتماد نیٹ ورک سے جوڑیں۔ شروع میں مائیک کی آواز کمپیوٹر کے اسپیکر پر نہیں آتی۔
+1. Windows پر `AirMic-Studio.exe` کھولیں اور Android فون پر `AirMic-Studio.apk` انسٹال کریں۔ Windows پر ورژن 0.4.2 اور Android پر ورژن 0.4.1 استعمال کریں۔ دونوں ڈیوائسز کو ایک ہی قابلِ اعتماد نیٹ ورک سے جوڑیں۔ شروع میں مائیک کی آواز کمپیوٹر کے اسپیکر پر نہیں آتی۔
    - APK ڈاؤن لوڈ کرنے کے لیے دونوں ڈیوائسز کو ایک ہی قابلِ اعتماد وائی فائی نیٹ ورک سے جوڑیں اور Windows پر **اینڈرائیڈ ایپ لیں** پر کلک کریں۔ 5 منٹ کے اندر فون کی اپنی کیمرا ایپ سے ڈاؤن لوڈ کا QR کوڈ اسکین کریں۔ انسٹال کرنے کے بعد کمپیوٹر پر **واپس جائیں** پر کلک کریں۔
    - دونوں میں سے کسی بھی QR کوڈ کو پوری اسکرین پر دیکھنے کے لیے چار کونوں والے آئیکن یا خود کوڈ پر کلک کریں یا `F11` دبائیں۔ واپس آنے کے لیے `Esc` دبائیں۔
 2. **Windows میں مائیک سیٹ اپ کرنا اختیاری ہے۔** اگر Windows x64 پر USBip انسٹال نہیں تو پہلے فائلوں کی منتقلی روک دیں۔ بیرونی ڈرائیوز سمیت USB ڈیوائسز کا کنکشن کچھ دیر کے لیے منقطع ہو کر بحال ہو سکتا ہے۔ **USB مائیک سیٹ اپ کریں** منتخب کریں اور USBip 0.9.8.1 ڈاؤن لوڈ کرنے کی اجازت دیں۔ انسٹالر کو ایڈمن کی اجازت دیں۔ انسٹالیشن کے بعد خود Windows ری اسٹارٹ کریں اور Studio دوبارہ کھولیں۔ صرف WAV کے لیے یہ مرحلہ چھوڑ دیں۔
@@ -198,7 +198,7 @@ Windows پر شور کم کرنے کے لیے DeepFilterNet اور 90 ہرٹز �
 
 **Khusus untuk pengujian pribadi. Jangan sebarkan versi ini.** Mikrofon virtual menggunakan [ID USB bersama 1209:0002](https://pid.codes/1209/0002/) yang dikhususkan untuk pengujian internal.
 
-1. Buka `AirMic-Studio.exe` di Windows dan instal `AirMic-Studio.apk` di Android. Gunakan Studio 0.4.1 pada kedua perangkat dan hubungkan keduanya ke jaringan tepercaya yang sama. Saat aplikasi dibuka, suara mikrofon belum diputar melalui speaker PC.
+1. Buka `AirMic-Studio.exe` di Windows dan instal `AirMic-Studio.apk` di Android. Gunakan versi 0.4.2 di Windows dan 0.4.1 di Android. Hubungkan keduanya ke jaringan tepercaya yang sama. Saat aplikasi dibuka, suara mikrofon belum diputar melalui speaker PC.
    - Untuk mengunduh APK, hubungkan ponsel dan PC ke jaringan Wi-Fi tepercaya yang sama, lalu klik **Unduh aplikasi Android** di Windows. Dalam 5 menit, pindai kode QR unduhan dengan kamera bawaan ponsel. Setelah aplikasi terinstal, klik **Kembali ke koneksi** di PC.
    - Untuk melihat salah satu kode QR dalam mode layar penuh, klik ikon empat sudut atau kode QR itu sendiri, atau tekan `F11`. Tekan `Esc` untuk kembali.
 2. **Mikrofon Windows bersifat opsional.** Jika USBip belum terpasang di Windows x64, hentikan transfer berkas terlebih dahulu. Perangkat USB, termasuk drive eksternal, bisa terputus lalu tersambung kembali. Klik **Siapkan mikrofon USB** dan setujui unduhan USBip 0.9.8.1. Izinkan penginstal berjalan sebagai administrator. Setelah selesai, mulai ulang Windows secara manual dan buka kembali Studio. Lewati langkah ini untuk WAV.

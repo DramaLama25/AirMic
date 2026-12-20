@@ -22,7 +22,7 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 
 ## Wi-Fi compression and quick controls
 
-Use Studio 0.4.1 on both devices. After an unmute, allow a moment for the phone to reopen the recorder. This prevents audio buffered during mute from playing when you resume. Older apps lack this coordination. To release the microphone, tap **Stop** on the phone.
+Use Studio 0.4.2 on Windows and 0.4.1 on Android. After an unmute, allow a moment for the phone to reopen the recorder. This prevents audio buffered during mute from playing when you resume. Older apps lack this coordination. To release the microphone, tap **Stop** on the phone.
 
 In **Mic settings → Stream bit depth**, choose **PCM16** for calls, **PCM24** to keep more detail or **Float32** for full input precision. You can change this mid-call. Compared with Float32, PCM16 halves the uncompressed audio payload at the same channel count. It keeps the same 10 ms block length. Windows shows the active format and **Round trip** in milliseconds. **Packet loss** covers the last five seconds of Opus audio before recovery. A dash means the reading is unavailable. See [what the readings mean](STUDIO.md#stream-bit-depth-and-connection-readings).
 
