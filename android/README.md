@@ -1,6 +1,6 @@
 # AirMic Studio for Android
 
-Studio for Android 8.0 and newer streams 48 kHz audio over your private network. Use Studio 0.4.1 on Android with the Windows 0.4.2 receiver for selectable PCM depth and live link status. The package name is `local.airmic.phone.studio`, so the original AirMic app and settings stay separate. See [getting started](../docs/STUDIO.md).
+Studio for Android 8.0 and newer streams 48 kHz audio over your private network. Use Studio 0.4.1 on Android with the Windows 0.4.3 receiver for selectable PCM depth and live link status. The package name is `local.airmic.phone.studio`, so the original AirMic app and settings stay separate. See [getting started](../docs/STUDIO.md).
 
 **AI disclosure.** OpenAI Codex generated the AirMic Android implementation, tests and documentation with direction from the project owner. The QR decoder is the separately licensed ZXing library. Review the code and test your own hardware before relying on it, especially when switching microphones or handling sensitive audio.
 
@@ -38,7 +38,7 @@ Studio starts in **Natural** at 0 dB. **Mono input** forces one Android channel,
 
 Leave **Mono input** off for automatic detection. Speak for a moment after each change. Studio checks the active channels again for each preset or input. Try **Standard** if a speech preset gives two identical channels. **Stream bit depth** selects Float32, PCM24 or PCM16 for uncompressed transport. Change it live. The Windows format shows what the phone sends. The Android input line describes what Android supplies. Opus disables the depth picker and remembers your last choice.
 
-AirMic remembers the input name, preset, mono preference, stream bit depth, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Unmuting from either end discards buffered audio and reopens the recorder with Android 0.4.1 and Windows 0.4.1 or 0.4.2. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
+AirMic remembers the input name, preset, mono preference, stream bit depth, gain and automatic level setting locally. **Mic settings** is available before pairing and while live. Changes take effect immediately. **Done** closes the dialog. Unmuting from either end discards buffered audio and reopens the recorder with Android 0.4.1 and Windows 0.4.1 through 0.4.3. Switching presets reopens the recorder and can briefly interrupt the audio. AirMic shows the input as connecting while it checks the route again. The PC connection and mute setting stay in place when the new route succeeds.
 
 - **Hands-free** starts with automatic leveling up to +24 dB. Place the phone on a desk with the microphone openings clear. The speech input requests a wide pickup field for the phone mic on Android 10 and later. Actual pickup depends on the device.
 - **Natural** requests unprocessed input if the phone reports support. It falls back to the speech input and then standard input. The live settings screen shows the input being used.

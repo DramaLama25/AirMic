@@ -1,4 +1,4 @@
-# AirMic Studio 0.4.2 for Windows and 0.4.1 for Android
+# AirMic Studio 0.4.3 for Windows and 0.4.1 for Android
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
@@ -8,7 +8,7 @@ Use your phone as a stereo microphone in Windows, or send a live audio stream to
 
 ## Updating from an earlier Studio build
 
-**Update Windows to 0.4.2. Keep Android on 0.4.1.** Close the old receiver, open the new EXE and pair again. The Windows update addresses slow USB microphone delivery while minimized and restores the controls if Windows shrinks the receiver to its title bar. The compact layout still keeps the connection readings on screen.
+**Update Windows to 0.4.3. Keep Android on 0.4.1.** Close the old receiver, open the new EXE and pair again. The Windows update reduces brief gaps in the USB mic when sound arrives in bursts. It retains the fixes for minimized audio delivery and window restoration.
 
 The Android 0.4.1 app reopens its recorder after a PC unmute to prevent queued sound from playing when you resume. Expect a short pause. If your APK predates 0.4.1, use the phone’s **Stop** button before a private conversation.
 
@@ -36,7 +36,9 @@ The unpaired Android home screen searches for up to 20 seconds each time you ret
 
 On a supported x64 PC without USBip, **Set up USB mic** offers to download [USBip 0.9.8.1](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1) from GitHub. Stop file transfers first. USB devices, including external drives, may reconnect. Studio verifies the download, then opens the vendor installer with administrator approval. Review the client components and any required Microsoft runtime. Restart Windows manually after installation, then reopen Studio. Use the local WAV stream to skip driver setup entirely. For an existing or incomplete installation, see [driver instructions](DRIVER.md#reproduce-the-private-test).
 
-Keep the default buffering for calls. For experiments, launch `AirMic-Studio.exe --low-latency` and select the USB mic. The USB buffer starts with one 10 ms block, adding a block after each underrun up to three. A reset on mute or reconnect restores the short buffer. This option can cause more gaps on unstable connections. Launch without the flag for the usual three-block reserve. The flag alone does not attach a device. Total latency also includes Android capture, the network, Windows and the calling app.
+Keep the default buffering for calls. The USB mic starts with three 10 ms blocks. When a call opens while the phone is already streaming, it can use up to 100 ms of audio already waiting to cover irregular delivery. This can add some delay. A long interruption can still cause silence. Muting or disconnecting clears queued speech.
+
+For experiments, launch `AirMic-Studio.exe --low-latency` and select the USB mic. The USB buffer starts with one 10 ms block, adding a block after each underrun up to three. A reset on mute or reconnect restores the short buffer. This option can cause more gaps on unstable connections. The flag alone does not attach a device. Total latency also includes Android capture, the network, Windows and the calling app.
 
 ## Wi-Fi, mono and shortcuts in Studio 0.2
 
@@ -90,6 +92,21 @@ On one phone with **Mono input** off, **Standard** delivered distinct samples in
 The local WAV remains Float32 regardless of stream depth. The USB helper converts once to signed 32-bit PCM. The first Float32-only USB descriptor produced no recording input on the test PC. With PCM32, two shared Windows clients read stereo Float32 simultaneously and an exclusive client read native stereo PCM32. Windows or a calling app can still change format, apply effects or downmix voice to mono.
 
 ## What was checked
+
+### Windows 0.4.3 with Android 0.4.1
+
+We counted runs of at least 1 ms of digital zero on both channels of the Windows mic. Each build had two live checks of 65 and 70 seconds. No audio was saved. The sessions had different delivery delays, and digital silence alone cannot tell us whether speech was lost.
+
+| Windows build | Gaps under 100 ms | Longer gaps | Total silence |
+| --- | ---: | ---: | ---: |
+| 0.4.2 | 13 totaling 280 ms | None | 280 ms |
+| 0.4.3 | 6 totaling 90 ms | One of 800 ms | 890 ms |
+
+During the 800 ms silence, delivery to both the noise filter and the USB helper paused for about 878 ms. Windows kept requesting frames on time. The 100 ms buffer cannot cover an interruption that long. The cause of the upstream pause is still unknown.
+
+For a controlled comparison, we replayed all four sets of arrival times through both buffer implementations using a continuous synthetic signal. We simulated USB reads every 1, 4 and 8 ms, starting immediately or five seconds into each stream, and excluded the first half-second after opening. The updated buffer inserted 38–44% less silence across the four traces, depending on the read schedule. It held about 15–19 ms more audio on average. We did not measure end-to-end delay or assess how speech sounded.
+
+The [USB buffer tests](../experiments/usb-mic/src/audio.rs) also cover repeated 80 ms bursts, overflow partway through a stereo block, opening a call mid-stream, mute and stale audio.
 
 ### Windows 0.4.2 with Android 0.4.1
 

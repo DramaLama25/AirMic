@@ -23,7 +23,7 @@ from i18n import Labels, preference, save_preference
 from qr_view import FullQr, _MonitorInfo, enlarge, expand_icon, qr_image
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.4.2 · Experimental"
+VERSION = "Studio 0.4.3 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become

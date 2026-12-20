@@ -162,6 +162,6 @@ if ($LASTEXITCODE) { throw 'Real model test failed' }
 Get-FileHash -Algorithm SHA256 -LiteralPath $apk, $exe
 ~~~
 
-For this Windows 0.4.2 fix, bundle the unchanged Studio 0.4.1 APK. Run the [minimize and restore test](docs/DRIVER.md#check-audio-delivery-while-minimized) with the packaged receiver.
+For this Windows 0.4.3 fix, bundle the unchanged Studio 0.4.1 APK. Run the [minimize and restore test](docs/DRIVER.md#check-audio-delivery-while-minimized) with the packaged receiver.
 
 Name the private copies **AirMic-Studio.exe** and **AirMic-Studio.apk**. The APK embedded as `AirMic.apk` is the same Studio package. Omit `-UsbHelper` for a driver-free build. Omit `-DenoiseHelper` to use RNNoise alone. Check the [driver prerequisites](docs/DRIVER.md#reproduce-the-private-test) before using the optional hardware test. Never redistribute binaries with the shared test USB ID. The Windows EXE is unsigned.
