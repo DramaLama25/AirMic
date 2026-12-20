@@ -11,13 +11,14 @@ DEFAULT = "Windows default"
 def choose_reference(host, speaker):
     """Only capture a render endpoint. Never fall back to a microphone."""
     if speaker == DEFAULT:
-        device = host.get_default_wasapi_loopback()
-    else:
-        matches = [d for d in host.get_loopback_device_info_generator()
-                   if d["name"].removesuffix(" [Loopback]") == speaker]
-        if len(matches) != 1:
-            raise ValueError("Select an available speaker or click Refresh.")
-        device = matches[0]
+        # PyAudioWPatch's default loopback helper accepts substring matches.
+        # "Speakers HDMI" must never be opened for a default named "Speakers".
+        speaker = host.get_default_wasapi_device(d_out=True)["name"]
+    matches = [d for d in host.get_loopback_device_info_generator()
+               if d["name"].removesuffix(" [Loopback]") == speaker]
+    if len(matches) != 1:
+        raise ValueError("Select an available speaker or click Refresh.")
+    device = matches[0]
     if not device or not device["isLoopbackDevice"] or cable(device["name"]):
         raise ValueError("Pick your actual speakers instead of the virtual cable.")
     return device

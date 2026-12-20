@@ -236,7 +236,7 @@ def exercise(receiver, send, clients):
     silence = bytes(960)
 
     def phase(name, sender, hz, muted=False):
-        receiver.controls.muted = muted
+        receiver.set_muted(muted)
         packet = array("h", (round(12000 * math.sin(2 * math.pi * hz * i / 48000))
                              for i in range(480))).tobytes()
         expected = 0 if muted or sender is None else hz

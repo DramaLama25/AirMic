@@ -15,7 +15,7 @@
 
 With **AirMic USB mic** selected, open **Settings → System → Sound → Input** and select **Line (AirMic)** or its numbered equivalent. Speak into the phone and watch that specific input meter. Mute the phone and keep speaking. The meter should go quiet and respond again after you unmute. Repeat with the same input selected by name in your call app. Check that the selected input stays present throughout the test.
 
-The phone can stay connected while you change outputs. If the USB input disappears, recheck **Audio output** in AirMic. Selecting **Line 1 (Virtual Audio Cable)** sends audio through the existing cable and removes the USB input. If **AirMic USB mic** is still selected, check the status in AirMic and click **Refresh** to retry.
+The phone can stay connected while you change outputs. If the USB input disappears, recheck **Audio output** in AirMic. Selecting **Line 1 (Virtual Audio Cable)** sends audio through the existing cable and removes the USB input. If **AirMic USB mic** is still selected, check the status in AirMic. Open **Details** if available. A missing or invalid `READY` response means the helper did not confirm that Windows attached the device. A timeout while sending audio means the helper stopped accepting audio. Close duplicate receivers, check that the USB/IP client is installed and click **Refresh** to retry.
 
 ### Why the device is called Line
 

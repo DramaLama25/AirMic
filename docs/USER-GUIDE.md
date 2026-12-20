@@ -57,14 +57,14 @@ For the public Windows 1.3 release, see its [original setup instructions](https:
 
 ## Open-source setup for OBS, VLC or FFmpeg
 
-No virtual driver is needed for applications that accept a network media source. Click **Copy local stream URL**. In OBS Studio, add a Media Source, clear **Local File**, paste the URL in **Input**, and enter **wav** as the input format if needed. In VLC, use Open Network Stream. The stream is on this PC only. The address changes when AirMic reopens or you switch networks. Media players can introduce buffering. A URL will not appear in a standard Windows microphone picker.
+No virtual driver is needed for applications that accept a network media source. Click **Copy local stream URL**. In OBS Studio, add a Media Source, clear **Local File**, paste the URL in **Input**, and enter **wav** as the input format if needed. In VLC, use Open Network Stream. The stream is on this PC only. The address changes when AirMic reopens or you switch networks. AirMic clears its queue when you mute on the PC or disconnect the phone. A media player can still play audio it has already buffered. A URL will not appear in a standard Windows microphone picker.
 
 ## Echo cancellation
 
 If people in a call hear their own voices coming back from your speakers, turn on **Echo cancellation** in the Windows app under **Voice filters**. This option starts off each time you launch AirMic. You can switch it on or off during a call. No Android update is needed.
 
 1. Keep the [output for your chosen route](#calls-games-and-chat) selected under **Audio output**. That is where your microphone signal goes.
-2. Use the speaker menu **beside Echo cancellation** to choose the device playing the other person's voice. Leave **Windows default** if your call uses the usual Windows output. AirMic never changes the system speaker setting.
+2. Use the speaker menu **beside Echo cancellation** to choose the device playing the other person's voice. Leave **Windows default** if your call uses the usual Windows output. AirMic never changes the system speaker setting. If two outputs have identical names, give one a distinct name in Windows Sound settings and click **Refresh**. AirMic skips echo cancellation when it cannot identify a single matching speaker.
 3. During playback, look at the bottom of AirMic for **Playback detected**. Give the filter a few seconds to adjust. **Waiting for playback** is expected during silence. If it stays there while you hear the call, check the selected speaker and use **Refresh** after switching devices.
 
 This feature targets sound that travels from a PC speaker through the room to the phone. For a digital feedback loop, make sure your call app's speaker output is separate from the virtual cable. For echo coming from the other person's room, they need to use headphones or enable echo cancellation at their end.

@@ -101,6 +101,12 @@ class UsbMic:
             self.state = "ready"
             receiver = self.receiver
             while not self._stop.is_set():
+                # Dequeue first. A reconnect or unmute can produce a new
+                # block between sampling the session and reading the queue.
+                try:
+                    frame = self._frames.popleft()
+                except IndexError:
+                    frame = None
                 live = receiver.peer and not receiver.controls.muted and not receiver.closed
                 current = receiver.started if live else None
                 latest = self._generation
@@ -108,16 +114,15 @@ class UsbMic:
                     self._write(child.stdin, SILENCE)
                 generation = latest
                 session = current
-                try:
-                    token, started, received, block = self._frames.popleft()
-                except IndexError:
+                if frame is None:
                     # Check for a phone disconnect even with no incoming data.
                     self._wake.wait(.010)
                     self._wake.clear()
                     continue
+                token, started, received, block = frame
                 if (token is generation is self._generation and started == session == receiver.started
                         and time.monotonic() - received < .1 and receiver.peer
-                        and not receiver.controls.muted and not self._stop.is_set()):
+                        and not receiver.closed and not receiver.controls.muted and not self._stop.is_set()):
                     self._write(child.stdin, block)
             self._write(child.stdin, SILENCE)
         except (OSError, ValueError):
@@ -136,6 +141,7 @@ class UsbMic:
         self.error = tail.decode("utf-8", errors="replace").strip()
 
     def _run(self):
+        timeout_error = ""
         try:
             with self._device:
                 if self._stop.is_set():
@@ -153,8 +159,10 @@ class UsbMic:
                         now = time.monotonic()
                         writing = self._writing_since
                         if self.state == "starting" and now >= deadline:
+                            timeout_error = "Timed out waiting for the USB helper to send READY."
                             break
                         if writing is not None and now - writing > WRITE_TIMEOUT:
+                            timeout_error = "Timed out sending audio to the USB helper."
                             break
                     self._stop_stream()
                     # Before READY the pump may be blocked reading stdout.
@@ -173,4 +181,13 @@ class UsbMic:
             self.error = str(exc)
         finally:
             self._stop_stream()
+            # Keep diagnostics from the helper when available. A silent
+            # failure should still offer Details instead of Sound settings.
+            if not self._closed and not self.error:
+                if timeout_error:
+                    self.error = timeout_error
+                elif self.state == "starting":
+                    self.error = "Missing or invalid READY response from the USB helper."
+                else:
+                    self.error = "USB helper stopped unexpectedly."
             self.state = "closed" if self._closed else "failed"

@@ -1,4 +1,6 @@
 """Local network transport for AirMic. Nothing connects to the internet."""
+from collections import deque
+from contextlib import closing
 import datetime
 import hmac
 import ipaddress
@@ -23,6 +25,7 @@ from cryptography.x509.oid import NameOID
 from audio import Controls, Filters, Playback, SILENCE
 
 PORT = 48765
+SHARE_SECONDS = 300
 PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "192.168.0.0/16", "172.16.0.0/12")]
 
 
@@ -117,38 +120,54 @@ class Phone(socketserver.BaseRequestHandler):
                 if not app.exclusive.acquire(False):
                     phone.sendall(b"B")
                     return
-                filters = Filters(app.controls)
                 try:
-                    if app.closed:
-                        return
-                    app.phone = phone
-                    app.started = time.monotonic()
-                    app.peer = self.client_address[0]
-                    phone.sendall(b"Y")
-                    while not app.closed:
-                        block = read_exact(phone, len(SILENCE))
-                        processed = filters.process(block)
-                        # Mute before the fan-out. Neither the virtual device
-                        # nor local WAV clients should receive speech on mute.
-                        if app.controls.muted:
-                            processed = SILENCE
-                        app.playback.push(processed)
-                        # A paused recording program shouldn't block live voice.
-                        for listener in tuple(app.listeners):
-                            try:
-                                listener.put_nowait(processed)
-                            except queue.Full:
-                                pass
+                    with closing(Filters(app.controls)) as filters:
+                        with app.audio_lock:
+                            if app.closed:
+                                return
+                            app.phone = phone
+                            app.started = time.monotonic()
+                            app.peer = self.client_address[0]
+                        phone.sendall(b"Y")
+                        app.receive_audio(phone, filters)
                 finally:
-                    app.phone = None
-                    app.peer = None
-                    app.playback.clear()
-                    app.playback.level = 0
-                    filters.close()
-                    app.exclusive.release()
+                    try:
+                        with app.audio_lock:
+                            app.phone = app.peer = None
+                            app.clear_outputs()
+                    finally:
+                        # The next connection must work even if constructing
+                        # or closing the previous filter chain failed.
+                        app.exclusive.release()
         except (OSError, EOFError):
             # Disconnect, sleep, wrong protocol, or a stale pairing code.
             pass
+
+
+class WaveBuffer:
+    """Keep only the most recent 100 ms for one local player."""
+    def __init__(self):
+        self.frames = deque(maxlen=10)
+        self.started = False
+
+    def put_nowait(self, block):
+        self.frames.append((time.monotonic(), block))
+
+    def silence(self):
+        self.frames.clear()
+        self.started = False
+
+    def read(self):
+        now = time.monotonic()
+        while self.frames and now - self.frames[0][0] >= .1:
+            self.frames.popleft()
+            self.started = False
+        if not self.frames:
+            self.started = False
+        if not self.started and len(self.frames) < 3:
+            return SILENCE
+        self.started = True
+        return self.frames.popleft()[1]
 
 
 class Web(BaseHTTPRequestHandler):
@@ -162,7 +181,8 @@ class Web(BaseHTTPRequestHandler):
         app = self.server.owner
         if self.headers.get("Host") != "%s:%d" % self.server.server_address:
             return self.send_error(403)
-        if self.server is app.download and self.path == app.apk_path:
+        if (self.server is app.download and self.path == app.apk_path
+                and time.monotonic() < app.apk_deadline and not app.closed):
             # Optional, temporary HTTP transfer on trusted Wi-Fi. Only the
             # public APK is available here, never a pairing token or audio.
             apk = Path(__file__).with_name("AirMic.apk").read_bytes()
@@ -183,31 +203,27 @@ class Web(BaseHTTPRequestHandler):
         # 0xffffffff is used for unknown lengths in a non-seekable WAV stream.
         self.wfile.write(struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 0xffffffff, b"WAVE",
                                      b"fmt ", 16, 1, 1, 48000, 96000, 2, 16, b"data", 0xffffffff))
-        frames = queue.Queue(maxsize=10)
-        app.listeners.add(frames)
+        frames = WaveBuffer()
+        with app.audio_lock:
+            app.listeners.add(frames)
         try:
             # Pace the stream with a monotonic clock. For real audio, wait
             # for a short reserve so normal Wi-Fi jitter won't insert gaps.
             due = time.monotonic()
-            started = False
             while not app.closed:
                 delay = due - time.monotonic()
                 if delay > 0:
                     time.sleep(delay)
                 due = max(due + .010, time.monotonic() - .02)
-                if frames.qsize() >= 3:
-                    started = True
-                try:
-                    block = frames.get_nowait() if started else SILENCE
-                except queue.Empty:
-                    # Keep media sources open across phone reconnects.
-                    started = False
-                    block = SILENCE
-                self.wfile.write(SILENCE if app.controls.muted else block)
+                # Never hold the audio lock during a potentially slow write.
+                with app.audio_lock:
+                    block = frames.read() if app.peer and not app.controls.muted else SILENCE
+                self.wfile.write(block)
         except OSError:
             pass
         finally:
-            app.listeners.discard(frames)
+            with app.audio_lock:
+                app.listeners.discard(frames)
 
 
 class Receiver:
@@ -216,6 +232,8 @@ class Receiver:
         self.playback = Playback()
         self.controls = Controls()
         self.exclusive = threading.Lock()
+        self.audio_lock = threading.Lock()
+        self.generation = 0
         self.tls, fingerprint = session_tls()
         self.token = secrets.token_hex(16)
         self.listeners = set()
@@ -223,10 +241,59 @@ class Receiver:
         self.closed = False
         self.server = serve(PhoneServer((address, port), Phone), subnet, self)
         self.port = self.server.server_address[1]
+        # With port 0, let the OS choose each listener independently. An
+        # adjacent port might already belong to a parallel test receiver.
+        self.apk_port = port + 1 if 0 < port < 65535 else 0
         # This wire format is shared with Android Pairing.java. Localizing
         # separators, digits or the prefix would invalidate pairing.
         self.pair = f"AirMic1|{address}|{self.port}|{fingerprint}|{self.token}"
         self.wave_path = "/" + secrets.token_urlsafe(18) + ".wav"
+
+    def clear_outputs(self):
+        """Caller holds audio_lock. Flush USB and WAV queues together."""
+        self.generation += 1
+        self.playback.clear()
+        for listener in tuple(self.listeners):
+            silence = getattr(listener, "silence", None)
+            if silence:
+                silence()
+
+    def set_muted(self, muted):
+        with self.audio_lock:
+            if self.controls.muted != muted:
+                self.controls.muted = muted
+                self.clear_outputs()
+
+    def receive_audio(self, phone, filters):
+        generation = self.generation
+        while not self.closed:
+            # Tag a block when its first bytes arrive. A mute transition
+            # during a split read must invalidate the entire block.
+            block = phone.recv(len(SILENCE))
+            if not block:
+                return
+            current = self.generation
+            if len(block) < len(SILENCE):
+                block += read_exact(phone, len(SILENCE) - len(block))
+            if current != self.generation:
+                continue
+            if generation != current:
+                filters.reset()
+                generation = current
+            self.publish(filters.process(block), generation)
+
+    def publish(self, processed, generation):
+        with self.audio_lock:
+            if self.closed or generation != self.generation:
+                return
+            if self.controls.muted:
+                processed = SILENCE
+            self.playback.push(processed)
+            for listener in tuple(self.listeners):
+                try:
+                    listener.put_nowait(processed)
+                except queue.Full:
+                    pass
 
     def stream_url(self):
         if not self.local:
@@ -237,18 +304,23 @@ class Receiver:
     def share_apk(self):
         self.stop_sharing()
         self.apk_path = "/" + secrets.token_urlsafe(16) + "/AirMic.apk"
-        self.download = serve(WebServer((self.address, self.port + 1), Web), self.subnet, self)
+        # A modal dialog or busy UI may delay the countdown's cleanup tick.
+        self.apk_deadline = time.monotonic() + SHARE_SECONDS
+        self.download = serve(WebServer((self.address, self.apk_port), Web), self.subnet, self)
         return f"http://{self.address}:{self.download.server_port}{self.apk_path}"
 
     def stop_sharing(self):
         if self.download:
-            self.download.shutdown()
-            self.download.server_close()
+            server = self.download
             self.download = None
+            server.shutdown()
+            server.server_close()
 
     def close(self):
-        self.closed = True
-        phone = self.phone
+        with self.audio_lock:
+            self.closed = True
+            phone = self.phone
+            self.clear_outputs()
         if phone:
             try:
                 phone.shutdown(socket.SHUT_RDWR)

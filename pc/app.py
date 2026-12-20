@@ -68,7 +68,6 @@ class App(ui.CTk):
         self.sharing = False
         self.last_peak = 0
         self.current = NONE
-        self.deadline = 0
         self.protocol("WM_DELETE_WINDOW", self.exit_app)
 
         logo = ui.CTkImage(Image.open(HOME / "logo.png"), size=(42,42))
@@ -292,7 +291,7 @@ class App(ui.CTk):
             self.toggle_filter(key)
         self.engine.controls.gain = self.gain.get()
         self.engine.controls.threshold = self.threshold.get()
-        self.engine.controls.muted = muted
+        self.engine.set_muted(muted)
         self.mute_style(muted)
         self.select_device(self.current)
         self.show_pair()
@@ -386,7 +385,6 @@ class App(ui.CTk):
             messagebox.showerror(self.t("share_failed"), str(exc))
             return
         self.sharing = True
-        self.deadline = time.monotonic() + 300
         self.pair_labels()
         self.picture.configure(image=qr(url))
 
@@ -467,12 +465,8 @@ class App(ui.CTk):
 
     def toggle_mute(self):
         if self.engine:
-            ctl = self.engine.controls
-            ctl.muted = not ctl.muted
-            if self.usb and ctl.muted:
-                self.usb.silence()
-            self.engine.playback.clear()
-            self.mute_style(ctl.muted)
+            self.engine.set_muted(not self.engine.controls.muted)
+            self.mute_style(self.engine.controls.muted)
 
     def mute_style(self, muted):
         self.mute.configure(text=self.t("unmute" if muted else "mute"),
@@ -485,7 +479,7 @@ class App(ui.CTk):
         self.update_echo()
         now = time.monotonic()
         if self.sharing:
-            secs = max(0, math.ceil(self.deadline - now))
+            secs = max(0, math.ceil(e.apk_deadline - now))
             self.hint.configure(text=self.t("transfer", time=f"{secs//60}:{secs%60:02}"))
             if secs == 0:
                 self.show_pair()

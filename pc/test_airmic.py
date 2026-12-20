@@ -11,9 +11,10 @@ import ssl
 import time
 import unittest
 import urllib.request
+from unittest.mock import Mock, patch
 
 from audio import Controls, Filters, Playback, SILENCE, SAMPLES, preferred_output
-from receiver import Receiver
+from receiver import Receiver, WaveBuffer, WebServer
 from echo import Echo, DEFAULT, choose_reference
 
 
@@ -25,8 +26,11 @@ def tone(hz, amplitude):
 class AudioTests(unittest.TestCase):
     def test_virtual_speaker_rejected(self):
         class FakeHost:
-            def get_default_wasapi_loopback(self):
-                return {"name": "Line 1 (Virtual Audio Cable) [Loopback]", "isLoopbackDevice": True}
+            def get_default_wasapi_device(self, *, d_out):
+                return {"name": "Line 1 (Virtual Audio Cable)"}
+
+            def get_loopback_device_info_generator(self):
+                yield {"name": "Line 1 (Virtual Audio Cable) [Loopback]", "isLoopbackDevice": True}
         with self.assertRaises(ValueError):
             choose_reference(FakeHost(), DEFAULT)
 
@@ -172,7 +176,7 @@ class NetworkTests(unittest.TestCase):
                 sender.sendall(block[43:])
                 time.sleep(.01)
             self.assertIn(block, stream.read(15*960))
-            self.e.controls.muted = True
+            self.e.set_muted(True)
             sender.sendall(block*4)
             self.assertEqual(stream.read(10*960)[-960:], SILENCE)
         sender.close()
@@ -182,8 +186,93 @@ class NetworkTests(unittest.TestCase):
             time.sleep(.01)
         self.phone(self.e.token, b"Y")
 
-    def test_apk(self):
+    def test_partial_wav_reserve_is_discarded_on_reconnect(self):
+        # Two blocks cannot start a WAV player. They must not be used to
+        # prime the next session, even when both phones have the same IP.
+        self.e.controls.noise = self.e.controls.rumble = False
+        old, fresh = tone(300, 5000), tone(750, 9000)
+        sender = self.phone(self.e.token, b"Y")
+        with urllib.request.urlopen(self.e.stream_url(), timeout=3) as stream:
+            stream.read(44 + len(SILENCE))
+            sender.sendall(old * 2)
+            sender.close()
+            for _ in range(100):
+                if self.e.peer is None:
+                    break
+                time.sleep(.005)
+            self.assertIsNone(self.e.peer)
+            other = self.phone(self.e.token, b"Y")
+            other.sendall(fresh * 5)
+            data = stream.read(20 * len(SILENCE))
+            self.assertIn(fresh, data)
+            self.assertNotIn(old, data)
+
+    def test_filter_startup_failure_releases_phone_slot(self):
+        with patch("receiver.Filters", side_effect=OSError("audio initialization failed")):
+            self.phone(self.e.token, b"")
+        self.phone(self.e.token, b"Y")
+
+    def test_short_mute_flushes_queued_and_inflight_blocks(self):
+        wave = WaveBuffer()
+        self.e.listeners.add(wave)
+        old, fresh = tone(300, 5000), tone(750, 9000)
+        generation = self.e.generation
+        for _ in range(2):
+            self.e.publish(old, generation)
+        self.e.set_muted(True)
+        self.e.set_muted(False)
+        # A filter invocation started before mute can finish after unmute.
+        self.e.publish(old, generation)
+        for _ in range(3):
+            self.e.publish(fresh, self.e.generation)
+        self.assertEqual(wave.read(), fresh)
+
+    def test_split_frame_cannot_cross_a_mute_transition(self):
+        old, fresh = tone(300, 5000), tone(750, 9000)
+
+        def chunks():
+            yield old[:17]
+            self.e.set_muted(True)
+            self.e.set_muted(False)
+            yield old[17:]
+            yield fresh
+            yield b""
+
+        phone, filters = Mock(), Mock()
+        phone.recv.side_effect = chunks()
+        filters.process.side_effect = lambda block: block
+        self.e.receive_audio(phone, filters)
+        filters.reset.assert_called_once_with()
+        filters.process.assert_called_once_with(fresh)
+
+    def test_wav_stall_and_overflow_keep_only_recent_audio(self):
+        wave = WaveBuffer()
+        old, fresh = tone(300, 5000), tone(750, 9000)
+        with patch("receiver.time.monotonic", return_value=0) as clock:
+            for _ in range(2):
+                wave.put_nowait(old)
+            clock.return_value = .5
+            wave.put_nowait(fresh)
+            self.assertEqual(wave.read(), SILENCE)
+            for _ in range(10):
+                wave.put_nowait(old)
+            for _ in range(10):
+                wave.put_nowait(fresh)
+            self.assertEqual([wave.read() for _ in range(10)], [fresh] * 10)
+            self.assertEqual(wave.read(), SILENCE)
+
+    def test_apk_expires_even_if_ui_is_busy(self):
         url = self.e.share_apk()
+        self.e.apk_deadline = time.monotonic() - 1
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(url, timeout=2)
+        self.assertEqual(error.exception.code, 404)
+
+    def test_apk(self):
+        # A dynamically allocated phone port doesn't reserve its neighbor.
+        with patch("receiver.WebServer", wraps=WebServer) as server:
+            url = self.e.share_apk()
+        self.assertEqual(server.call_args.args[0], ("127.0.0.1", 0))
         with urllib.request.urlopen(url, timeout=3) as response:
             self.assertEqual(response.read(), Path(__file__).with_name("AirMic.apk").read_bytes())
         with self.assertRaises(urllib.error.HTTPError):

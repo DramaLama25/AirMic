@@ -59,6 +59,11 @@ class Filters:
             rn.rnnoise_destroy(self.state)
             self.state = None
 
+    def reset(self):
+        self.close()
+        self.prev_x = self.prev_y = self.gate_gain = 0.0
+        self.hold = 0
+
     def process(self, block):
         settings = self.controls
         if len(block) != len(SILENCE):
@@ -73,9 +78,7 @@ class Filters:
         # A digital mute should immediately go silent, even if the filter
         # retained a little sound from the preceding syllable.
         if settings.muted or block == SILENCE:
-            self.close()
-            self.prev_x = self.prev_y = self.gate_gain = 0.0
-            self.hold = 0
+            self.reset()
             return SILENCE
 
         samples = array("h", block)
@@ -177,6 +180,9 @@ def cable(name):
 
 class Playback:
     """Bridge the slightly different phone and PC clocks with a short queue."""
+    MAX_BLOCKS = 12
+    MAX_GAP = MAX_BLOCKS * SAMPLES / RATE
+
     def __init__(self):
         self.lock = threading.Lock()
         self.pending = bytearray()
@@ -184,14 +190,26 @@ class Playback:
         self.rate = RATE
         self.channels = 2
         self.clear()
-        self.level = 0
+
+    def _reset(self):
+        # Called under the lock, including from the PortAudio callback.
+        self.pending.clear()
+        self.ready = False
+        self.resampler = None
+        self.last_data = None
+        self._level = 0
 
     def clear(self):
         with self.lock:
-            self.pending.clear()
-            self.ready = False
-            self.resampler = None
-            self.last_data = 0
+            self._reset()
+
+    def _expired(self, now):
+        return self.last_data is not None and now - self.last_data > self.MAX_GAP
+
+    @property
+    def level(self):
+        with self.lock:
+            return 0 if self._expired(time.monotonic()) else self._level
 
     def select(self, device):
         if self.stream:
@@ -215,23 +233,30 @@ class Playback:
         self.stream = stream
 
     def push(self, block):
-        self.level = audioop.max(block, 2) / 32768
-        if not self.stream:
-            return
         with self.lock:
+            now = time.monotonic()
+            # A partial startup reserve may otherwise survive a network stall
+            # and play old speech when enough fresh blocks arrive.
+            if self._expired(now):
+                self._reset()
+            self.last_data = now
+            self._level = audioop.max(block, 2) / 32768
+            if not self.stream:
+                return
             if self.rate != RATE:
                 block, self.resampler = audioop.ratecv(block, 2, 1, RATE, self.rate, self.resampler)
             if self.channels == 2:
                 block = audioop.tostereo(block, 2, 1, 1)
             self.pending.extend(block)
-            self.last_data = time.monotonic()
             # A brief Wi-Fi interruption must not result in seconds of lag.
-            if len(self.pending) > len(block) * 12:
+            if len(self.pending) > len(block) * self.MAX_BLOCKS:
                 del self.pending[:-len(block) * 4]
 
     def render(self, out, frames, timing, status):
         size = len(out)
         with self.lock:
+            if self._expired(time.monotonic()):
+                self._reset()
             # Build 30 ms of reserve at startup or after a network hiccup.
             reserve = int(self.rate * .03) * self.channels * 2
             if not self.ready and len(self.pending) >= max(reserve, size):

@@ -1,9 +1,12 @@
 """Exercise the USB bridge with a fake subprocess. No driver, network or audio devices."""
+from collections import deque
+from io import BytesIO
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
@@ -21,6 +24,10 @@ def fake_helper(mode, path):
     if mode == "bad":
         print("READY invalid", flush=True)
         return 1
+    if mode == "stall":
+        print("READY 1", flush=True)
+        time.sleep(15)  # Deliberately leave the pipe full until the supervisor intervenes.
+        return 2
     with open(path, "wb", buffering=0) as output:
         print("READY 1", flush=True)
         while data := sys.stdin.buffer.read(960):
@@ -116,6 +123,48 @@ class UsbMicTests(unittest.TestCase):
             bridge.put_nowait(b"\x42" * 960)
             self.wait(lambda: bridge.state == "failed")
         self.assertEqual(self.child.returncode, 0)
+        self.assertIn("timed out", bridge.error.lower())
+        self.assertEqual(self.receiver.listeners, {self.wav})
+
+    def test_first_block_during_reconnect(self):
+        # Force a switch exactly as the pump takes its next queued frame.
+        # The receiver and the pipe writer are separate threads in the app.
+        receiver = self.receiver
+        voice = b"\x01\x02" * 480
+        with patch.object(usb_mic, "available", return_value=False):
+            bridge = usb_mic.UsbMic(receiver)
+
+        class Reconnect(deque):
+            def popleft(frames):
+                if receiver.started == 1:
+                    bridge.silence()
+                    receiver.started = 2
+                    bridge.put_nowait(voice)
+                else:
+                    bridge.close()
+                return super().popleft()
+
+        bridge._frames = Reconnect(maxlen=6)
+        with self.capture.open("wb") as stream:
+            child = SimpleNamespace(stdin=stream, stdout=BytesIO(b"READY 1\n"))
+            bridge._pump(child, threading.Event())
+        data = self.capture.read_bytes()
+        self.assertTrue(data.startswith(usb_mic.SILENCE + voice))
+        self.assertEqual(data.count(voice), 1)
+        self.assertTrue(data.endswith(usb_mic.SILENCE))
+
+    def test_stalled_writer_times_out_and_releases_device(self):
+        with patch.object(usb_mic, "WRITE_TIMEOUT", .15), patch.object(usb_mic, "DETACH_TIMEOUT", .15):
+            bridge = self.start("stall")
+            self.wait(lambda: bridge.state == "ready")
+
+            def feed():
+                bridge.put_nowait(b"\x02" * 960)
+                return bridge.state == "failed"
+
+            self.wait(feed)
+        self.assertIn("timed out", bridge.error.lower())
+        self.assertIsNotNone(self.child.returncode)
         self.assertEqual(self.receiver.listeners, {self.wav})
 
     def test_cancel_before_ready(self):
@@ -137,6 +186,7 @@ class UsbMicTests(unittest.TestCase):
     def test_invalid_handshake(self):
         bridge = self.start("bad")
         self.wait(lambda: bridge.state == "failed")
+        self.assertIn("READY", bridge.error)
         self.assertEqual(self.receiver.listeners, {self.wav})
 
     def test_helper_exits_during_stream(self):
