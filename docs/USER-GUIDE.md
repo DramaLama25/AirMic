@@ -16,7 +16,7 @@ AirMic follows the app color mode on each device. On Windows 11 choose Settings 
 
 1. Close any earlier receiver. Join the same trusted network or use USB tethering. Open the Studio receiver and select the network shared with the phone.
 2. Install the Studio APK alongside the original app. Transfer the APK by USB or choose **Get Android app** on a trusted network and scan the temporary download code in a camera app.
-3. On the unpaired phone, tap the nearby PC. If its ID and six-digit code match both screens, tap **OK** and click **Allow** on Windows. You can also scan the new QR inside **AirMic Studio**, or choose **Find PC** on both screens. Verify the 12-character ID before entering the one-time PIN.
+3. Click the four corners next to either QR, the code itself or **F11** to enlarge it. **Esc** closes the enlarged view. [Check which scanner to use](STUDIO.md#enlarge-either-qr-code). On the unpaired phone, tap the nearby PC. If its ID and six-digit code match both screens, tap **OK** and click **Allow** on Windows. You can also scan the new QR inside **AirMic Studio**, or choose **Find PC** on both screens. Verify the 12-character ID before entering the one-time PIN.
 4. Tap **Start microphone** on the phone and allow microphone access. Notifications give you quick access to Mute and Stop. Repeating the same Mute action keeps the mic muted. Commands from an earlier connection expire. Each new session starts unmuted. Speak normally and check that the PC meter moves.
 5. Check **Audio output**. Studio starts in stream-only mode. Choose a route for calls using the table below.
 

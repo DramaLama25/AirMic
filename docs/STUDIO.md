@@ -1,4 +1,4 @@
-# AirMic Studio 0.3 for Android and Windows
+# AirMic Studio 0.3.1 for Windows and 0.3 for Android
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
@@ -9,7 +9,7 @@ Use your phone as a stereo microphone in Windows, or send a live audio stream to
 ## First connection
 
 1. Close the other Windows receiver and open **AirMic-Studio.exe**. Python is bundled. Use a trusted private network. The receiver starts in stream-only mode and does not play through your speakers.
-2. Install **AirMic-Studio.apk** on Android 8 or newer. You can also use **Save APK** in the receiver and transfer the file by USB. Confirm that the app title says **AirMic Studio**.
+2. If Studio 0.3 is already on your phone, keep it. Otherwise choose **Get Android app** on Windows and scan the download QR with the phone’s regular camera on trusted Wi-Fi. Install **AirMic-Studio.apk** on Android 8 or newer and click **Back to pairing**. You can also use **Save APK** and transfer the file by USB.
 3. Put both devices on the same home network. Ethernet on the PC works too. For a wired connection, use a USB data cable, tap **Set up USB**, turn on Android USB tethering, then choose the new network in the Windows receiver. Tethering may use mobile data. Android USB debugging is unnecessary.
 4. Tap the nearby PC shown in Studio. Check the entire 12-character PC ID and six-digit code on **both** screens. If they match, tap **OK** on Android, then **Allow** on Windows within 30 seconds. Decline any unexpected or mismatched request. You can also scan the pairing QR inside Studio.
 5. On the phone tap **Start microphone** and allow microphone access. Check the phone meter and the format displayed while live. Pairing alone never starts a recording.
@@ -17,6 +17,10 @@ Use your phone as a stereo microphone in Windows, or send a live audio stream to
 7. For OBS, VLC or FFmpeg you can instead use **Copy local stream URL** and open the URL as a network stream on the same PC. The address changes when the receiver reopens. An output named for headphones or speakers is monitoring only. Use headphones to avoid feedback.
 
 The wired phone connection and the Windows USB mic are independent. Tethering carries network traffic over a cable. The virtual mic uses the USB/IP client on Windows even when the phone is on Wi-Fi. Studio leaves playback settings alone.
+
+### Enlarge either QR code
+
+Click the four-corner button next to the code, click the QR itself or press **F11**. Studio fills the receiver’s monitor. Click the enlarged QR or **Close**, or press **Esc** or **F11** to return. Expanding a code keeps the same link. The installer link lasts five minutes from the original click on **Get Android app**. When its timer runs out, the download closes and Studio returns to the pairing screen. Opening a new download requires another click. Use the regular phone camera for the installer and the scanner inside Studio for pairing. Keep the pairing QR private.
 
 ### When your PC doesn't appear
 

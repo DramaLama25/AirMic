@@ -8,6 +8,7 @@ file dialogs and low-level error details in the user's operating system language
 """
 
 ROWS = {
+    "qr_close": "Close|关闭|बंद करें|Cerrar|إغلاق|Fermer|বন্ধ করুন|Fechar|Закрыть|بند کریں|Tutup",
     "pair_request": "Allow pairing?|允许配对吗？|फ़ोन से पेयर करें?|¿Vincular el teléfono?|السماح بالاقتران؟|Associer ce téléphone ?|ফোনটি যুক্ত করবেন?|Parear este celular?|Подключить телефон?|فون جوڑنے کی اجازت دیں؟|Sambungkan ponsel?",
     "pair_compare": "Allow only if the PC ID and code both match what you see on your phone.|请核对手机上的电脑 ID 和验证码。两项都一致时才能允许配对。|कंप्यूटर की आईडी और कोड दोनों फ़ोन पर भी एक जैसे दिखें, तभी अनुमति दें।|Permite la vinculación solo si el ID del PC y el código coinciden en ambas pantallas.|لا توافق إلا إذا تطابق معرّف الكمبيوتر والرمز مع ما يظهر على هاتفك.|Acceptez uniquement si l’identifiant du PC et le code sont identiques sur les deux écrans.|কম্পিউটারের আইডি আর কোড দুটোই ফোনের সঙ্গে মিললে তবেই অনুমতি দিন।|Só permita se o ID do PC e o código forem iguais aos que aparecem no celular.|Разрешите подключение, только если ID компьютера и код совпадают на обоих экранах.|صرف اسی صورت میں اجازت دیں جب کمپیوٹر کی آئی ڈی اور کوڈ دونوں فون پر بھی یکساں ہوں۔|Izinkan hanya jika ID PC dan kode sama persis dengan yang tertera di ponsel.",
     "pair_allow": "Allow|允许|अनुमति दें|Permitir|السماح|Accepter|অনুমতি দিন|Permitir|Разрешить|اجازت دیں|Izinkan",

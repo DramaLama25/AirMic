@@ -9,7 +9,6 @@ import time
 from tkinter import filedialog, messagebox
 
 import customtkinter as ui
-import qrcode
 from PIL import Image
 
 import deep_filter
@@ -19,9 +18,10 @@ import usb_mic
 from audio import outputs, cable, device_snapshot, preferred_output
 from echo import DEFAULT, Echo
 from i18n import Labels, preference, save_preference
+from qr_view import FullQr, enlarge, expand_icon, qr_image
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.3 · Experimental"
+VERSION = "Studio 0.3.1 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -42,15 +42,6 @@ def menu(parent, choices, current, x, y, width, command):
     view.set(current)
     view.place(x=x, y=y)
     return view
-
-
-def qr(text):
-    # Keep a bright quiet border and sharp edges around every QR module.
-    code = qrcode.QRCode(border=4, box_size=8)
-    code.add_data(text)
-    code.make(fit=True)
-    im = code.make_image(fill_color="#0C121E", back_color="white").convert("RGB")
-    return ui.CTkImage(im, size=(236, 236))
 
 
 class App(ui.CTk):
@@ -75,6 +66,8 @@ class App(ui.CTk):
         self.usb_available = usb_mic.available()
         self.sharing = False
         self.invite = None
+        self.full_qr = self.qr_source = None
+        self.qr_session = None
         self.last_peak = 0
         self.current = NONE
         self.protocol("WM_DELETE_WINDOW", self.exit_app)
@@ -96,6 +89,14 @@ class App(ui.CTk):
         self.tips = self.label(pair, "", 24, 51, 13, theme.SUBTLE, width=294, wraplength=294)
         self.picture = ui.CTkLabel(pair, text="", width=236, height=236, fg_color="white")
         self.picture.place(x=53, y=120)
+        self.picture.configure(cursor="hand2")
+        self.picture.bind("<Button-1>", self.toggle_full_qr)
+        self.bind("<F11>", self.toggle_full_qr)
+        self.bind("<Escape>", lambda event: self.close_full_qr())
+        self.expand = ui.CTkButton(pair, text="F11", image=expand_icon(), compound="top",
+                                   font=("Segoe UI", 11, "bold"), width=38, height=50,
+                                   fg_color=theme.FIELD, hover_color=theme.HOVER,
+                                   text_color=theme.TEXT, corner_radius=9, command=self.toggle_full_qr)
         self.pin = ui.CTkLabel(pair, text="", width=286, height=236, corner_radius=14,
                                fg_color=theme.FIELD, text_color=theme.TEXT,
                                font=("Consolas", 24, "bold"))
@@ -235,6 +236,11 @@ class App(ui.CTk):
         self.tips.configure(text=t("install_help" if self.sharing else "pair_help"))
         self.share.configure(text=t("back" if self.sharing else "get"))
         self.hint.configure(state="disabled" if self.sharing else "normal")
+        if self.request or self.invite:
+            self.close_full_qr()
+            self.expand.place_forget()
+        elif self.qr_source is not None:
+            self.expand.place(x=296, y=120)
         if self.request:
             self.pair_title.configure(text=t("pair_request"))
             self.tips.configure(text=t("pair_compare"))
@@ -524,6 +530,46 @@ class App(ui.CTk):
             if request.checked and secs and self.allow.cget("state") != "normal":
                 self.allow.configure(state="normal")
 
+    def close_full_qr(self):
+        if self.full_qr is not None:
+            self.full_qr.destroy()
+            self.full_qr = None
+            self.qr_session = None
+
+    def qr_title(self, now):
+        if not self.sharing:
+            return self.t("pair")
+        remaining = max(0, math.ceil(self.engine.apk_deadline - now))
+        timer = self.t("transfer", time=f"{remaining//60}:{remaining%60:02}")
+        return self.t("install") + "   ·   " + timer
+
+    def toggle_full_qr(self, event=None):
+        if self.full_qr is not None:
+            self.close_full_qr()
+            return
+        if not self.engine or self.qr_source is None or self.request or self.invite:
+            return
+        now = time.monotonic()
+        if self.sharing and now >= self.engine.apk_deadline:
+            self.show_pair()
+            return
+        self.qr_session = self.engine.started if self.engine.peer else None
+        self.full_qr = FullQr(self, self.qr_source, self.qr_title(now), self.t, self.close_full_qr)
+
+    def check_qr_session(self):
+        # A reconnect from the same IP is still a new session. Keep the
+        # installer visible and leave the pairing view up on disconnect.
+        if (self.full_qr is not None and not self.sharing and self.engine.peer
+                and self.engine.started != self.qr_session):
+            self.close_full_qr()
+
+    def set_qr(self, text):
+        self.close_full_qr()
+        self.qr_source = qr_image(text)
+        self.picture.configure(image=ui.CTkImage(enlarge(self.qr_source, 600), size=(236, 236)))
+        self.picture.place(x=53, y=120)
+        self.pair_labels()
+
     def show_pair(self):
         if self.request:
             self.show_request(None)
@@ -532,9 +578,7 @@ class App(ui.CTk):
         self.engine.cancel_discovery()
         self.pin.place_forget()
         self.engine.stop_sharing()
-        self.pair_labels()
-        self.picture.configure(image=qr(self.engine.pair))
-        self.picture.place(x=53, y=120)
+        self.set_qr(self.engine.pair)
 
     def toggle_discovery(self):
         if not self.engine or self.sharing:
@@ -563,8 +607,7 @@ class App(ui.CTk):
             messagebox.showerror(self.t("share_failed"), str(exc))
             return
         self.sharing = True
-        self.pair_labels()
-        self.picture.configure(image=qr(url))
+        self.set_qr(url)
 
     def save_apk(self):
         name = filedialog.asksaveasfilename(initialfile="AirMic-Studio.apk", defaultextension=".apk",
@@ -680,6 +723,7 @@ class App(ui.CTk):
         self.update_echo()
         now = time.monotonic()
         self.refresh_request(now)
+        self.check_qr_session()
         if self.invite:
             if self.invite is not e.discovery or not self.invite.active():
                 self.show_pair()
@@ -695,6 +739,8 @@ class App(ui.CTk):
             self.hint.configure(text=self.t("transfer", time=f"{secs//60}:{secs%60:02}"))
             if secs == 0:
                 self.show_pair()
+            elif self.full_qr is not None:
+                self.full_qr.set_title(self.qr_title(now))
         state = self.t("waiting")
         if self.usb and self.usb_state != self.usb.state:
             self.output_labels()
@@ -722,6 +768,7 @@ class App(ui.CTk):
         if self.setup_thread:
             messagebox.showinfo("AirMic Studio", self.t("input_busy"))
             return
+        self.close_full_qr()
         self.stop_usb()
         if self.engine:
             self.stop_echo()
