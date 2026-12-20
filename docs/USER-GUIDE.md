@@ -26,7 +26,7 @@ Studio includes a mono preference, an optional lower-data Wi-Fi mode and Android
 
 ## Hands-free use and external mics
 
-Studio starts at 0 dB with **Natural**. The live input label reports the channel count and sample format Android gives the app. A mono route feeds both channels.
+Studio starts at 0 dB with **Natural**. The live input label reports the channel count and sample format Android gives the app. A mono route feeds both channels. A phone can also supply two identical channels in a stereo format. If the live label shows **Speech input (fallback)**, try **Standard** with **Mono input** off and compare the two channels again.
 
 On the phone, tap **Mic settings**. For a phone on your desk, start with **Phone mic**, **Hands-free**, **Auto level** on and a **+24 dB** gain limit. Start the microphone and speak from where you sit. Watch the live peak meter and aim for −12 to −6 dB. If your voice is still too quiet, raise the limit up to +30 dB or turn Auto level off and try manual gain. Higher gain also brings up room noise. Start with Windows gain at 0 dB and the noise gate off.
 
@@ -79,8 +79,8 @@ With the toggle on and the phone connected, AirMic uses Windows loopback to anal
 
 | Control | Suggested use |
 | --- | --- |
-| Noise reduction | Off initially. Choose DeepFilterNet for speech or RNNoise to reduce delay. Switch it on here or in the phone’s live mic settings. For music or stereo room sound, leave it off. |
-| Low cut | Off initially. Rolls off low frequencies below 90 Hz to reduce desk bumps and rumble. |
+| Noise reduction | On at launch. Studio selects DeepFilterNet when available. Choose RNNoise for less delay. Builds without the model start with RNNoise. You can turn noise reduction off here or in the phone’s live mic settings for music or room sound. |
+| Low cut | On at launch. Reduces desk bumps and rumble below 90 Hz. Turn it off to preserve bass when recording music. |
 | Noise gate | Off initially. Try −45 dB to quiet the gaps between phrases. Slide left if soft words disappear. Slide right if room noise keeps opening it. |
 | Mic gain | Start at 0 dB. Aim for peaks near −12 to −6 dB. Reduce the gain if the meter turns red. |
 

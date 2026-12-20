@@ -21,7 +21,7 @@ from i18n import Labels, preference, save_preference
 from qr_view import FullQr, enlarge, expand_icon, qr_image
 from receiver import Receiver, networks
 
-VERSION = "Studio 0.3.1 · Experimental"
+VERSION = "Studio 0.3.2 · Experimental"
 HOME = Path(__file__).parent
 NONE = "No playback   /   stream only"
 # Keep USB out of the list of real playback endpoints. It can never become
@@ -141,7 +141,11 @@ class App(ui.CTk):
                                   font=("Segoe UI", 14), progress_color=theme.ACCENT, fg_color=theme.SWITCH_OFF,
                                   button_color=theme.ON_ACCENT, button_hover_color=theme.SWITCH_HOVER,
                                   command=lambda key=attr: self.toggle_filter(key))
-            switch.place(x=23,y=y)
+            # Set the speech defaults once. Rebinding the receiver reads
+            # the current switches so a manual change survives reconnects.
+            if attr in ("noise", "rumble"):
+                switch.select()
+            switch.place(x=23, y=y)
             self.words.append((switch, attr, 14, False))
             self.switches[attr] = switch
         backends = ["DeepFilterNet", "RNNoise"] if deep_filter.available() else ["RNNoise"]

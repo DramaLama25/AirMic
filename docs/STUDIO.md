@@ -1,4 +1,4 @@
-# AirMic Studio 0.3.1 for Windows and 0.3 for Android
+# AirMic Studio 0.3.2 for Windows and 0.3 for Android
 
 Use your phone as a stereo microphone in Windows, or send a live audio stream to OBS. This experimental build needs **both Studio apps**. Your usual AirMic app can stay installed on Android. Use only one Windows receiver at a time.
 
@@ -44,14 +44,14 @@ Keep the default buffering for calls. For experiments, launch `AirMic-Studio.exe
 
 | Use | Starting point |
 | --- | --- |
-| Stereo, instruments or ambience | Select **Natural**, set manual gain to 0 dB and turn off all Windows filters. These are the Studio defaults. Set your recording app to stereo at 48 kHz. |
+| Stereo, instruments or ambience | Select **Natural**, set manual gain to 0 dB and turn off **Noise reduction** and **Low cut**. Leave echo cancellation and noise gate off. Set your recording app to stereo at 48 kHz. |
 | Talking from a desk | Try **Hands-free** with **Auto level**. Aim for peaks around −12 to −6 dB. If the room gets too loud, lower the boost or switch to manual gain. |
 | Wired headset, USB mic or earbuds | Connect to Android, open **Mic settings → Input**, then select the device. Check the live route. Bluetooth headset microphones usually use a mono call profile. |
-| Fans and keyboard noise | Turn on **Noise reduction** from Windows or from the phone's live mic settings. Choose **DeepFilterNet** for speech or **RNNoise** for less delay. Both process the two channels separately on the PC. |
+| Fans and keyboard noise | Keep **Noise reduction** on. Choose **DeepFilterNet** for speech or **RNNoise** for less delay. Both process the two channels separately on the PC. |
 | Someone hears their own voice | Enable **Echo cancellation** and choose the speakers playing the call. **Default at start** keeps the speaker selected when cancellation starts. Reselect after changing devices. The echo processor uses 16-bit samples. |
-| Desk vibrations or noise in pauses | Try **Low cut** or the linked **Noise gate**. Lower the gate threshold if quiet words disappear. |
+| Desk vibrations or noise in pauses | Keep **Low cut** on for desk vibrations. Try the linked **Noise gate** for pauses. Lower the gate threshold if quiet words disappear. |
 
-The Studio bundle preselects DeepFilterNet3. Noise reduction starts off. The menu shows RNNoise alongside DeepFilterNet while the model loads. An exclamation mark means RNNoise has taken over after an error or sustained delay. Switch noise reduction off and back on to retry. The model adds about 30 ms of delay in synthetic tests, on top of buffering and network latency. See [model and build notes](../experiments/denoise/README.md).
+Studio starts with **Noise reduction** and **90 Hz Low cut** on. The Windows bundle selects DeepFilterNet3. Builds without the model use RNNoise. Echo cancellation and noise gate start off. You can change these settings during a call. Reconnecting the phone keeps your choices until you close the receiver. The menu shows RNNoise alongside DeepFilterNet while the model loads. An exclamation mark means RNNoise has taken over after an error or sustained delay. Switch noise reduction off and back on to retry. The model adds about 30 ms of delay in synthetic tests, on top of buffering and network latency. See [model and build notes](../experiments/denoise/README.md).
 
 Phone mute keeps capture running and sends silence. PC mute silences receiver outputs while the phone still transmits. **Stop** releases the phone mic. Choose stream-only or close Studio on Windows to disconnect the virtual input. To return to the original app, close Studio on both devices and pair the original apps again.
 
@@ -83,6 +83,6 @@ The shorter starting reserve did **not** improve measured delay on the test PC. 
 
 ## Comparison and scope
 
-[Micstream's site](https://micstream.io/) describes 48 kHz Float32 delivery to Windows and PC-side DeepFilterNet. Its [Android listing](https://play.google.com/store/apps/details?id=com.totech.phoneasmic) describes Opus, UDP and packet loss recovery. Studio implements the Android-to-Windows workflow independently. Its default TLS stream preserves unfiltered samples exactly. The optional [Opus](https://opus-codec.org/) mode uses authenticated UDP with redundant frames. The two apps can use different buffering and loss-recovery strategies. No competitor code was used. Studio offers nearby discovery and guided setup of an existing signed USB/IP client. The input lasts while the USB route is selected. Micstream uses a dedicated driver. Studio has no direct comparison of phone-to-app latency, iOS app or Linux receiver.
+[Micstream's site](https://micstream.io/) describes 48 kHz Float32 delivery to Windows and PC-side DeepFilterNet. Its [Android listing](https://play.google.com/store/apps/details?id=com.totech.phoneasmic) describes Opus, UDP and packet loss recovery. Studio implements the Android-to-Windows workflow independently. With the voice filters off and gain at 0 dB, the uncompressed TLS stream preserves the phone’s samples exactly. The optional [Opus](https://opus-codec.org/) mode uses authenticated UDP with redundant frames. The two apps can use different buffering and loss-recovery strategies. No competitor code was used. Studio offers nearby discovery and guided setup of an existing signed USB/IP client. The input lasts while the USB route is selected. Micstream uses a dedicated driver. Studio has no direct comparison of phone-to-app latency, iOS app or Linux receiver.
 
 See [the protocol](DESIGN.md), [build instructions](../BUILD.md) and [USB test and rollback](DRIVER.md). OpenAI Codex generated the implementation, tests, translations and documentation under the direction of [DramaLama25](https://github.com/DramaLama25). Third-party libraries and models retain their own licenses.

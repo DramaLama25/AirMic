@@ -5,8 +5,9 @@ in a separate local Windows process. The model runs on the CPU and ships
 inside `airmic-denoise.exe`. The helper reads and writes anonymous pipes.
 It opens no network ports and saves no recordings.
 
-Noise reduction starts off. The Studio bundle preselects DeepFilterNet3.
-When you turn the filter on, RNNoise continues while the model loads. A
+The Studio receiver starts with noise reduction and a 90 Hz low-cut filter
+enabled. Studio selects DeepFilterNet3 if packaged and RNNoise otherwise.
+RNNoise handles audio while the model loads. A
 missing helper or invalid response switches processing back to RNNoise.
 The same fallback applies if startup takes over ten seconds, a response
 takes over 40 ms or accumulated processing delay reaches 80 ms.
